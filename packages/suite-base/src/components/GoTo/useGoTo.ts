@@ -10,8 +10,12 @@ import {
   useTrimStoreApi,
 } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
-import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import {
+  fillInGlobalVariablesInPath,
+  useCachedGetMessagePathDataItems,
+} from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import {
+  type MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
 } from "@digitalis/suite-base/components/MessagePipeline";
@@ -21,6 +25,7 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { useMessageStep } from "@digitalis/suite-base/components/PlaybackControls/useMessageStep";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { usePathVariables } from "@digitalis/suite-base/hooks/usePathVariables";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { stampedSubscribePayloads } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
@@ -30,7 +35,7 @@ import { toError } from "@digitalis/suite-base/util/toError";
 
 import type { GoToProps } from "./GoToHost";
 import { createMatcher } from "./createMatcher";
-import { type MatchResult, findMatch } from "./findMatch";
+import { type MatchResult, findMatch, readInSlices } from "./findMatch";
 import { looksLikeTime, parseGoToTime } from "./parseGoToTime";
 
 /** Shorter searches show only their result */
@@ -39,21 +44,18 @@ const PROGRESS_INTERVAL_MS = 100;
 
 export type GoToStatus =
   | { type: "idle" }
-  | { type: "searching"; percent: number }
+  | { type: "searching"; percent: number | undefined }
   | { type: "found"; time: Time }
   | { type: "went"; time: Time }
   | { type: "none"; direction: "forward" | "backward"; staysTrue: boolean }
   | {
       type: "problem";
-      problem: "noTime" | "outside" | "noTopic" | "unknownTopic" | "unreadable";
+      problem: "noTime" | "outside" | "noTopic" | "unknownTopic" | "unreadable" | "notRecorded";
       topic?: string;
     }
   | { type: "error"; message: string };
 
 const IDLE: GoToStatus = { type: "idle" };
-
-/** One that runs; presses made meanwhile belong to it and end with it */
-type Search = { abort: AbortController; direction: "forward" | "backward" };
 
 /** Goes to the time in `text`, or to the next or previous message where its path matches. */
 export function useGoTo(
@@ -75,6 +77,7 @@ export function useGoTo(
   const { timeZone } = useAppTimeFormat();
   const step = useMessageStep({ play, pause, seek });
   const getItems = useLatest(useCachedGetMessagePathDataItems([path]));
+  const variables = useLatest(usePathVariables([path]));
 
   const isLive = useMessagePipeline(selectHasLiveHistory);
   const setSubscriptions = useMessagePipeline(selectSetSubscriptions);
@@ -91,12 +94,15 @@ export function useGoTo(
     };
   }, [isLive, livePath, setSubscriptions, subscriberId]);
 
-  const running = useRef<Search>(undefined);
+  // Of all presses so far, those that wait for their turn too
+  const presses = useRef(new AbortController());
+  const running = useRef<"forward" | "backward">(undefined);
   const stop = useCallback(() => {
-    const search = running.current;
+    const wasRunning = running.current != undefined;
     running.current = undefined;
-    search?.abort.abort();
-    return search != undefined;
+    presses.current.abort();
+    presses.current = new AbortController();
+    return wasRunning;
   }, []);
   useEffect(() => {
     setStatus(IDLE);
@@ -128,9 +134,10 @@ export function useGoTo(
   };
 
   const find = async (
-    search: Search,
+    direction: "forward" | "backward",
     from: Time,
     signal: AbortSignal,
+    onPercent: (percent: number) => void,
   ): Promise<MatchResult | undefined> => {
     const { playerState, getBatchIterator } = getPipeline();
     const { activeData, capabilities } = playerState;
@@ -138,16 +145,14 @@ export function useGoTo(
     if (!activeData || !parsed) {
       return undefined;
     }
+    const filledIn = fillInGlobalVariablesInPath(parsed, variables.current);
     const cut = trim.getState();
-    const start = cut.start != undefined ? fromNanoSec(cut.start) : activeData.startTime;
+    const cutStart = cut.start != undefined ? fromNanoSec(cut.start) : activeData.startTime;
     const end = cut.end != undefined ? fromNanoSec(cut.end) : activeData.endTime;
     const live = capabilities.includes(PLAYER_CAPABILITIES.liveHistory)
       ? { liveHistory: true, includeUndelivered: true }
       : undefined;
-    const read = async function* (
-      topic: string,
-      range: { start: Time; end: Time },
-    ): AsyncGenerator<MessageEvent> {
+    const read = (topic: string, range: { start: Time; end: Time }) => {
       // Reads go by the names in the recording, not by an extension's alias
       const recorded =
         activeData.topics.find(({ name }) => name === topic)?.aliasedFromName ?? topic;
@@ -155,48 +160,45 @@ export function useGoTo(
       if (!iterator) {
         throw new UnreadableError();
       }
-      for await (const result of iterator) {
-        if (result.type === "message-event") {
-          yield recorded === topic ? result.msgEvent : { ...result.msgEvent, topic };
-        }
-      }
+      return messagesOf(iterator, topic);
     };
 
     // Fields of other topics, which each message is paired with
-    const topicArgs = TopicArgIndex.forPaths([parsed]);
+    const topicArgs = TopicArgIndex.forPaths([filledIn]);
+    const argsRange = {
+      start: activeData.startTime,
+      end: direction === "forward" ? end : from,
+    };
     for (const topic of topicArgs.topics()) {
-      for await (const message of read(topic, { start: activeData.startTime, end })) {
-        if (signal.aborted) {
-          return undefined;
-        }
+      for await (const message of readInSlices(read(topic, argsRange), signal)) {
         topicArgs.add([message]);
       }
     }
+    if (signal.aborted) {
+      return undefined;
+    }
 
-    const { direction } = search;
-    const origin = parsed.modifier == undefined ? from : start;
+    // ponytail: derivative() needs only the message before, but integral() and unwrap() need all
+    const needsHistory = parsed.modifier != undefined;
+    const start = needsHistory ? activeData.startTime : cutStart;
+    const origin = needsHistory ? start : from;
     const total = direction === "forward" ? toSec(end) - toSec(origin) : toSec(from) - toSec(start);
-    let shownAt = performance.now() + SHOW_PROGRESS_AFTER_MS - PROGRESS_INTERVAL_MS;
-    return await findMatch({
+    const result = await findMatch({
       read: (range) => read(parsed.topicName, range),
       createMatcher: () =>
-        createMatcher(parsed, (message) => getItems.current(path, message, topicArgs)),
-      // ponytail: derivative() needs only the message before, but integral() and unwrap() need all
-      needsHistory: parsed.modifier != undefined,
+        createMatcher(filledIn, (message) => getItems.current(path, message, topicArgs)),
+      needsHistory,
       from,
       direction,
       start,
       end,
       signal,
       onProgress: (time) => {
-        const now = performance.now();
-        if (now - shownAt >= PROGRESS_INTERVAL_MS) {
-          shownAt = now;
-          const done = Math.abs(toSec(time) - toSec(origin)) / total;
-          setStatus({ type: "searching", percent: Math.min(99, Math.floor(done * 100)) });
-        }
+        const done = Math.abs(toSec(time) - toSec(origin)) / total;
+        onPercent(Math.min(99, Math.floor(done * 100)));
       },
     });
+    return result.time && compare(result.time, cutStart) < 0 ? { time: undefined } : result;
   };
 
   const goToMatch = (direction: "forward" | "backward") => {
@@ -215,13 +217,17 @@ export function useGoTo(
       setStatus({ type: "problem", problem: "unknownTopic", topic: parsed.topicName });
       return;
     }
+    // The history of a live connection has only what was subscribed to
+    const isNewLiveTopic =
+      isLive && !getPipeline().subscriptions.some(({ topic }) => topic === parsed.topicName);
     setLivePath(path);
-    if (running.current && running.current.direction !== direction) {
+    if (running.current != undefined && running.current !== direction) {
       stop();
     }
-    const search = (running.current ??= { abort: new AbortController(), direction });
+    const { signal: canceled } = presses.current;
+    const isCanceled = () => canceled.aborted;
     const show = (next: GoToStatus) => {
-      if (running.current === search) {
+      if (!isCanceled()) {
         setStatus(next);
       }
     };
@@ -232,7 +238,6 @@ export function useGoTo(
       compare(activeData.currentTime, activeData.endTime) >= 0
     ) {
       // Nothing is newer than what a live view shows, and it goes on showing it
-      running.current = undefined;
       setStatus({ type: "none", direction, staysTrue: false });
       return;
     }
@@ -247,13 +252,30 @@ export function useGoTo(
           if (known && compare(known, from) === (direction === "forward" ? 1 : -1)) {
             return known;
           }
-          if (search.abort.signal.aborted) {
+          if (isCanceled()) {
             return undefined;
           }
-          running.current = search;
-          const signal = AbortSignal.any([search.abort.signal, moved]);
+          running.current = direction;
+          const signal = AbortSignal.any([canceled, moved]);
+          let percent: number | undefined;
+          let shownAt: number | undefined;
+          const showProgress = () => {
+            shownAt = performance.now();
+            show({ type: "searching", percent });
+          };
+          // Also while the first message takes long to arrive
+          const timer = setTimeout(showProgress, SHOW_PROGRESS_AFTER_MS);
           try {
-            const result = await find(search, from, signal);
+            const result = await find(direction, from, signal, (next) => {
+              percent = next;
+              if (
+                shownAt != undefined &&
+                !signal.aborted &&
+                performance.now() - shownAt >= PROGRESS_INTERVAL_MS
+              ) {
+                showProgress();
+              }
+            });
             if (!result || signal.aborted) {
               show(IDLE);
               return undefined;
@@ -262,7 +284,9 @@ export function useGoTo(
             show(
               result.time
                 ? { type: "found", time: result.time }
-                : { type: "none", direction, staysTrue: result.staysTrue === true },
+                : isNewLiveTopic
+                  ? { type: "problem", problem: "notRecorded" }
+                  : { type: "none", direction, staysTrue: result.staysTrue === true },
             );
             return result.time;
           } catch (err) {
@@ -273,7 +297,8 @@ export function useGoTo(
             );
             return undefined;
           } finally {
-            if (running.current === search) {
+            clearTimeout(timer);
+            if (!isCanceled()) {
               running.current = undefined;
             }
           }
@@ -307,3 +332,34 @@ export function useGoTo(
 }
 
 class UnreadableError extends Error {}
+
+/** The messages a player reads, under the name `topic`. Ending it ends the read at once. */
+function messagesOf(
+  iterator: NonNullable<ReturnType<MessagePipelineContext["getBatchIterator"]>>,
+  topic: string,
+): AsyncIterable<MessageEvent> {
+  return {
+    [Symbol.asyncIterator]: () => ({
+      // Not a generator, which would finish its pending read before it ends
+      next: async () => {
+        for (;;) {
+          const result = await iterator.next();
+          if (result.done === true) {
+            return { done: true, value: undefined };
+          }
+          if (result.value.type === "message-event") {
+            const { msgEvent } = result.value;
+            return {
+              done: false,
+              value: msgEvent.topic === topic ? msgEvent : { ...msgEvent, topic },
+            };
+          }
+        }
+      },
+      return: async () => {
+        await iterator.return?.();
+        return { done: true, value: undefined };
+      },
+    }),
+  };
+}

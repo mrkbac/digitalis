@@ -43,6 +43,46 @@ async function nextTask(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/**
+ * `messages`, giving the app turns in between. Ends as soon as `signal` aborts, also while a read
+ * from a slow disk or network is under way.
+ */
+export async function* readInSlices(
+  messages: AsyncIterable<MessageEvent>,
+  signal: AbortSignal,
+  onProgress?: (time: Time) => void,
+): AsyncGenerator<MessageEvent> {
+  const canceled = Promise.withResolvers<undefined>();
+  const onAbort = () => {
+    canceled.resolve(undefined);
+  };
+  signal.addEventListener("abort", onAbort);
+  const isCanceled = () => signal.aborted;
+  const iterator = messages[Symbol.asyncIterator]();
+  let sliceStart = performance.now();
+  try {
+    while (!isCanceled()) {
+      const next = await Promise.race([iterator.next(), canceled.promise]);
+      if (!next || next.done === true) {
+        return;
+      }
+      if (performance.now() - sliceStart > SLICE_MS) {
+        onProgress?.(next.value.receiveTime);
+        await nextTask();
+        sliceStart = performance.now();
+      }
+      if (isCanceled()) {
+        return;
+      }
+      yield next.value;
+    }
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+    // Not awaited: it can wait for the read that is under way
+    iterator.return?.().catch(() => {});
+  }
+}
+
 /** Messages of a range with what they say, until the search is canceled */
 async function* states(
   { read, createMatcher, signal, onProgress }: MatchSearch,
@@ -51,18 +91,8 @@ async function* states(
   if (signal.aborted || compare(range.start, range.end) > 0) {
     return;
   }
-  const isCanceled = () => signal.aborted;
   const match = createMatcher();
-  let sliceStart = performance.now();
-  for await (const message of read(range)) {
-    if (performance.now() - sliceStart > SLICE_MS) {
-      onProgress?.(message.receiveTime);
-      await nextTask();
-      sliceStart = performance.now();
-    }
-    if (isCanceled()) {
-      return;
-    }
+  for await (const message of readInSlices(read(range), signal, onProgress)) {
     yield { time: message.receiveTime, state: match(message) };
   }
 }

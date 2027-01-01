@@ -27,6 +27,10 @@ describe("parseGoToTime", () => {
     // A time of day on either day, where it can't be an offset
     ["23:56:10", at("2026-03-04T23:56:10Z")],
     ["0:20:00", at("2026-03-05T00:15:00Z")],
+    ["11:56:10.000 PM UTC", at("2026-03-04T23:56:10Z")],
+    ["12:01 am", at("2026-03-05T00:01:00Z")],
+    ["11:00 AM", at("2026-03-04T11:00:00Z")],
+    ["2026-03-04T23:58:00", at("2026-03-04T23:58:00Z")],
     ["/odom.x", undefined],
     ["2 * 4", undefined],
   ])("reads %s", (text, expected) => {
@@ -40,14 +44,23 @@ describe("parseGoToTime", () => {
   });
 });
 
+it("takes the start as it is shown, in milliseconds, for the start", () => {
+  const start = { sec: 1772668500, nsec: 123456789 };
+  const ofRecording = { ...range, start };
+  for (const text of ["2026-03-04 11:55:00.123 PM UTC", "11:55:00.123 PM", "23:55:00.123"]) {
+    expect(parseGoToTime(text, ofRecording, "UTC")).toEqual(start);
+  }
+  expect(parseGoToTime("2026-03-04 23:55:00.122", ofRecording, "UTC")).not.toEqual(start);
+});
+
 describe("looksLikeTime", () => {
-  it.each(["1", "1:3", "+5", "-500ms", "2026-03", "2026-03-04 11:58:00 PM UTC", "1772668801.5"])(
+  it.each(["1", "1:3", "+5", "-500ms", "2026-03", "11:58:00.000 PM UTC", "1772668801.5"])(
     "takes %s for a time",
     (text) => {
       expect(looksLikeTime(text)).toBe(true);
     },
   );
-  it.each(["", "/odom", "2 * 4", "$speed > 2", "1 < /a.b", "odom"])("leaves %s", (text) => {
+  it.each(["", "/odom", "2 * 4", "$speed > 2", "1 < /a.b", "1 a", "odom"])("leaves %s", (text) => {
     expect(looksLikeTime(text)).toBe(false);
   });
 });

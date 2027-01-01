@@ -10,7 +10,7 @@ export const goTo = {
   go: "Go to this time",
   close: "Close",
   stop: "Stop",
-  searching: "Searching… {{percent}}%",
+  searching: "Searching…",
   foundAt: "Match at {{time}}",
   wentTo: "At {{time}}",
   noNext: "No match after this",
@@ -20,5 +20,6 @@ export const goTo = {
   outside: "This time is outside the recording",
   noTopic: "The path names no topic",
   unknownTopic: "There is no topic {{topic}}",
+  notRecorded: "No match: this topic is recorded only from now on",
   unreadable: "This topic can't be searched",
 };

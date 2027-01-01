@@ -113,6 +113,25 @@ describe("findMatch", () => {
     expect(ranges.length).toBeLessThanOrEqual(1);
   });
 
+  it("ends at once when it is canceled during a slow read", async () => {
+    const abort = new AbortController();
+    const end = vi.fn(async () => ({ done: true as const, value: undefined }));
+    const found = setup("...").find("forward", 0, {
+      signal: abort.signal,
+      read: () => ({
+        [Symbol.asyncIterator]: () => ({
+          next: async () => await new Promise<never>(() => {}),
+          return: end,
+        }),
+      }),
+    });
+    setTimeout(() => {
+      abort.abort();
+    }, 5);
+    expect(await found).toBe("-");
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
   it("gives the app turns during a long search, and says how far it is", async () => {
     let now = 0;
     vi.spyOn(performance, "now").mockImplementation(() => (now += 1));

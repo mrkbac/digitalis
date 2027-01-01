@@ -157,6 +157,10 @@ export function GoToBox(props: GoToProps): React.JSX.Element {
           >
             <StatusText status={status} formatTime={formatTime} />
           </Typography>
+          {/* Outside the status, which a screen reader reads at every change */}
+          {status.type === "searching" && status.percent != undefined && (
+            <Typography variant="caption">{status.percent}%</Typography>
+          )}
           {status.type === "searching" && (
             <Button size="small" onClick={stop}>
               {t("stop")}
@@ -180,7 +184,7 @@ function StatusText({
     case "idle":
       return t("hint");
     case "searching":
-      return t("searching", { percent: status.percent });
+      return t("searching");
     case "found":
       return t("foundAt", { time: formatTime(status.time) });
     case "went":
