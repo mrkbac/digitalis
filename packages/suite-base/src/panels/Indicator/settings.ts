@@ -160,6 +160,12 @@ const memoizedCreateRuleNode = memoizeWeak(
           value: rule.alertNotify ?? false,
           help: "Show a browser notification when this rule starts matching",
         },
+        alertPause: {
+          label: "Pause playback",
+          input: "boolean",
+          value: rule.alertPause ?? false,
+          help: "Pause at the message that makes this rule match, in recordings and live data",
+        },
       },
     };
   },

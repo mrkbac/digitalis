@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import type * as Foxglove from "@foxglove/extension";
+import { Time } from "@foxglove/rostime";
 
 import {
   Immutable,
@@ -133,6 +134,13 @@ export type BuiltinPanelExtensionContext = {
    * is about that one.
    */
   unstable_setStepTopic?: (topic: string | undefined) => void;
+
+  /**
+   * Pause playback, at `at` if it is given: playback is often past it already. Of several panels
+   * that pause in one frame, the earliest time wins. Does nothing while playback is paused or can't
+   * be controlled. Returns whether it paused.
+   */
+  unstable_pausePlayback?: (at?: Time) => boolean;
 
   /** Whether playback left out messages since the last seek, e.g. at a high speed */
   unstable_hasSkippedMessages?: () => boolean;
