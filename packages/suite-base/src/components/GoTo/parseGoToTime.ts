@@ -7,7 +7,7 @@ import { formatDate, parseTimeStr } from "@digitalis/suite-base/util/formatTime"
 import parseFuzzyRosTime from "@digitalis/suite-base/util/parseFuzzyRosTime";
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T/;
-const ISO_ZONE_RE = /(Z|[+-]\d{2}(:?\d{2})?)$/;
+const ISO_ZONE_RE = /(Z|[+-]\d{2}(:?\d{2})?)$/i;
 const DATE_RE = /^\d{4}-\d{1,2}-\d{1,2}(\s|$)/;
 // Seconds or nanoseconds since 1970, which a float can't hold exactly
 const EPOCH_RE = /^\d{9,}(\.\d+)?$/;

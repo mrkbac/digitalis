@@ -48,6 +48,7 @@ describe("parseGoToTime", () => {
 it("keeps the zone of an ISO time", () => {
   for (const text of [
     "2026-03-04T23:58Z",
+    "2026-03-04T23:58:00z",
     "2026-03-05T01:58+02:00",
     "2026-03-05T01:58:00+0200",
     "2026-03-04T18:58:00",
