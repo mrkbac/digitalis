@@ -8,11 +8,14 @@ const USUAL_INTERVALS = 5;
 const SIDE_INTERVALS = 16;
 const MAX_LONG_SHARE = 0.2;
 const MIN_SIDE_INTERVALS = 3;
+/** This many long intervals soon before or after a pause make it part of the series' rhythm */
+const RHYTHM_INTERVALS = 3;
 
 /**
  * Rows in (start, end) that come after a dropout: the series had samples at a usual interval, then
  * none for much longer. "Usual" is what most of the intervals next to the pause stay below, on its
  * slower side, so a series that is irregular by nature, or that changes its rate, has no dropouts.
+ * Nor has one that sends in bursts: its pauses come back all the time.
  *
  * `xs` are sorted times in seconds of `count` rows, several of which can share a time. Pauses
  * shorter than `minWidth` are skipped.
@@ -31,10 +34,9 @@ export function findDropouts(
     if (pause < minDropout) {
       continue;
     }
-    const long = pause / USUAL_INTERVALS;
-    const before = isUsuallyShorter(xs, i - 1, -1, count, long);
-    const after = before === false ? false : isUsuallyShorter(xs, i, 1, count, long);
-    if (before !== false && after !== false && (before ?? after) === true) {
+    const before = countShortIntervals(xs, i - 1, -1, count, pause);
+    const after = before > 0 ? countShortIntervals(xs, i, 1, count, pause) : 0;
+    if (after > 0 && Math.max(before, after) >= MIN_SIDE_INTERVALS) {
       out.push(i);
     }
   }
@@ -42,31 +44,41 @@ export function findDropouts(
 }
 
 /**
- * Whether most intervals from row `from` on in `direction` are shorter than `long`. Undefined with
- * too few of them to tell.
+ * How many intervals from row `from` on in `direction` are usual ones next to `pause`, up to
+ * SIDE_INTERVALS. 0 if the pause isn't unusual there, or there are no intervals to tell.
  */
-function isUsuallyShorter(
+function countShortIntervals(
   xs: Float64Array,
   from: number,
   direction: 1 | -1,
   count: number,
-  long: number,
-): boolean | undefined {
+  pause: number,
+): number {
+  const long = pause / USUAL_INTERVALS;
+  const reach = pause * USUAL_INTERVALS;
   let intervals = 0;
   let longOnes = 0;
-  for (
-    let i = from + direction;
-    i >= 0 && i < count && intervals < SIDE_INTERVALS;
-    i += direction
-  ) {
+  let longOnSide = 0;
+  for (let i = from + direction; i >= 0 && i < count; i += direction) {
     const interval = Math.abs(xs[i]! - xs[i - direction]!);
     if (interval === 0) {
       continue;
     }
+    const isNear = Math.abs(xs[i - direction]! - xs[from]!) <= reach;
+    if (intervals >= SIDE_INTERVALS && !isNear) {
+      break;
+    }
     intervals++;
-    if (interval >= long && ++longOnes > SIDE_INTERVALS * MAX_LONG_SHARE) {
-      return false;
+    if (interval >= long) {
+      longOnes++;
+      if (longOnes >= RHYTHM_INTERVALS && isNear) {
+        return 0;
+      }
+    }
+    if (intervals <= SIDE_INTERVALS) {
+      longOnSide = longOnes;
     }
   }
-  return intervals < MIN_SIDE_INTERVALS ? undefined : longOnes <= intervals * MAX_LONG_SHARE;
+  const side = Math.min(intervals, SIDE_INTERVALS);
+  return longOnSide <= side * MAX_LONG_SHARE ? side - longOnSide : 0;
 }

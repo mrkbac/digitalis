@@ -426,15 +426,10 @@ function downsampleInto(
 
   // A dropout narrower than two pixels is no visible gap
   const { min: drawnMin, max: drawnMax } = downsampleViewport.bounds.x;
+  const pixelWidth = (drawnMax - drawnMin) / Math.max(downsampleViewport.width, 1);
   const dropouts =
     breakAtDropouts && dataset.showLine === true
-      ? findDropouts(
-          xs,
-          startIdx,
-          endIdx,
-          count,
-          (2 * (drawnMax - drawnMin)) / Math.max(downsampleViewport.width, 1),
-        )
+      ? findDropouts(xs, startIdx, endIdx, count, 2 * pixelWidth)
       : [];
   let nextDropout = 0;
 
@@ -456,6 +451,38 @@ function downsampleInto(
 
     dataset.data.push({ x: xs[index]!, y: ys[index]!, value: valueAt(index) });
   }
+
+  if (dataset.pointRadius === 0) {
+    showNarrowPieces(dataset, pixelWidth);
+  }
+}
+
+/** A piece between two gaps that is narrower than a pixel has no visible line: show its points */
+function showNarrowPieces(dataset: Dataset, pixelWidth: number): void {
+  const { data, borderWidth } = dataset;
+  const narrow: [start: number, end: number][] = [];
+  let start = 0;
+  for (let i = 0; i <= data.length; i++) {
+    if (i < data.length && !Number.isNaN(data[i]!.y)) {
+      continue;
+    }
+    if (i > start && data[i - 1]!.x - data[start]!.x < pixelWidth) {
+      narrow.push([start, i]);
+    }
+    start = i + 1;
+  }
+  if (narrow.length > 0) {
+    const radii = new Array<number>(data.length).fill(0);
+    for (const [from, to] of narrow) {
+      radii.fill(pieceRadius(borderWidth), from, to);
+    }
+    dataset.pointRadius = radii;
+  }
+}
+
+/** At least a pixel wide, also for thin lines */
+function pieceRadius(lineWidth: Dataset["borderWidth"]): number {
+  return Math.max(typeof lineWidth === "number" ? lineWidth / 2 : 0, 1);
 }
 
 export class TimestampDatasetsBuilderImpl {

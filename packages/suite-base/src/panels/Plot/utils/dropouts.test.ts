@@ -29,9 +29,26 @@ describe("findDropouts", () => {
     expect(find(times)).toEqual([8, 16]);
   });
 
-  it("finds a pause next to the first or last samples", () => {
-    expect(find([0, ...every(0.1, 5, 20)])).toEqual([1]);
-    expect(find([...every(0.1, 0, 20), 5])).toEqual([20]);
+  it("finds the outages of a series that is on most of the time", () => {
+    const times = [0, 1, 2, 3, 4].flatMap((i) => every(0.1, i * 15, 100));
+    expect(find(times)).toEqual([100, 200, 300, 400]);
+  });
+
+  it("waits for a second sample after a pause", () => {
+    expect(find([...every(0.1, 0, 20), 5])).toEqual([]);
+    expect(find([...every(0.1, 0, 20), 5, 5.1])).toEqual([20]);
+  });
+
+  it.each([2, 3, 5, 10, 50])("finds nothing in steady bursts of %i samples", (n) => {
+    const times = Array.from({ length: 20 }, (_, i) => every(0.005, i, n)).flat();
+    expect(find(times)).toEqual([]);
+  });
+
+  it("finds nothing while a live series gets slower", () => {
+    const slow = every(1, 2.9, 10);
+    for (let n = 1; n <= slow.length; n++) {
+      expect(find([...every(0.1, 0, 20), ...slow.slice(0, n)])).toEqual([]);
+    }
   });
 
   it("finds nothing when the rate changes", () => {
