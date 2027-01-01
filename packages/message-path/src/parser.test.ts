@@ -66,7 +66,7 @@ describe("parse errors", () => {
     // the offset of the first character that fits no reading of the text
     ["/a.b c", { offset: 5, unclosed: undefined }],
     ["/a{b==1x}", { offset: 7, unclosed: undefined }],
-    ["/a{(b)}", { offset: 6, unclosed: undefined }],
+    ["/a{(b)x}", { offset: 6, unclosed: undefined }],
     ["/a{==null}", { offset: 9, unclosed: undefined }],
     ["/a.x - 0x_1", { offset: 9, unclosed: undefined }],
     // the innermost bracket or quote still open at the end

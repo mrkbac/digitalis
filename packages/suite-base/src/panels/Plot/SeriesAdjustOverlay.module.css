@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.root {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* Above the x axis labels */
+  padding: 8px 8px 32px;
+  user-select: none;
+}
+
+.surface {
+  position: absolute;
+  inset: 0;
+  cursor: ns-resize;
+}
+
+.bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  max-width: 100%;
+  padding: 4px 8px;
+  cursor: default;
+  background-color: var(--background-paper);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-control);
+}
+
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 3px;
+}
+
+.name {
+  max-width: 24ch;
+}

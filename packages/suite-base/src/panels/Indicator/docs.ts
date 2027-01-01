@@ -69,12 +69,27 @@ const docs: PanelDocs = {
         "Click **Send test alert** to try it.",
       ],
     },
+    {
+      title: "Stop where a value crosses a limit",
+      intro: "Playback pauses at the message that made the rule match.",
+      steps: [
+        "Set the limit in a rule, e.g. less than `0.2`.",
+        "Turn on **Pause playback** on the rule.",
+        "Play the recording, or watch live data.",
+        "Play again to go on to the next match.",
+      ],
+    },
   ],
   sections: [
     {
       title: "Alerts",
       items: [
         ["No false alarms", "Alerts don't fire on load, after a seek, or after editing a rule."],
+        [
+          "Short peaks count",
+          "Every message is checked, also ones between two screen updates. Playback at 10× speed or more skips some.",
+        ],
+        ["Mute", "Silences sounds and notifications. **Pause playback** still pauses."],
       ],
     },
   ],

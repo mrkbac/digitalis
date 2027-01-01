@@ -3,9 +3,11 @@
 
 import { STAMP_FIELDS } from "./delay";
 import {
-  comparisonsMatch,
+  combineTruths,
+  comparisonsTruth,
   compareValues,
   filterComparisons,
+  nullTruth,
   truth,
   type GetField,
 } from "./filterMatches";
@@ -16,17 +18,29 @@ import {
   applyModifier,
   BOOL_STRUCTURE,
   DELAY,
+  fitsEach,
   FLOAT64_STRUCTURE,
   IN_FRAME,
   isArrayReducer,
+  isListFunction,
   isTopicArg,
   modifierResultStructure,
   ReceiveTime,
+  resultOfList,
   ResolveTopicArg,
   MAX_AGE,
   STRING_STRUCTURE,
 } from "./modifiers";
-import { expressionParts, expressionPaths, flatParts, isCondition } from "./parseMessagePath";
+import {
+  expressionParts,
+  expressionPaths,
+  filterOfExpression,
+  filterToExpression,
+  flatParts,
+  isCondition,
+  isTest,
+  mapExpression,
+} from "./parseMessagePath";
 // Expressions read points, and filters of points have expressions: both only when they run
 import {
   messageField,
@@ -42,6 +56,7 @@ import {
   MessagePathBinaryOperator,
   MessagePathExpression,
   MessagePathFilter,
+  MessagePathModifier,
   MessagePathPart,
   MessagePathProblem,
   MessagePathStep,
@@ -106,7 +121,7 @@ export function expressionPathStructure(
   if ("problem" in inner) {
     return inner;
   }
-  const checked = structureAfterSteps(steps, inner.structure, isSelection(first.expression));
+  const checked = structureAfterSteps(steps, inner.structure, isEachOf(first.expression, inner));
   // An array of calculated values gives one item per element
   return "structure" in checked && !givesOneValue(withSteps(first.expression, steps))
     ? { structure: elementOf(checked.structure) }
@@ -115,7 +130,8 @@ export function expressionPathStructure(
 
 /**
  * Whether `node` has one value for each element that a slice like `[:]` selects. Functions written
- * as calls then take each of them; `array(…)` makes them one value.
+ * as calls then take each of them, or all if they don't fit one (`isListFunction`), which leaves one
+ * value although this is true. `array(…)` makes them one value.
  */
 export function isSelection(node: MessagePathExpression): boolean {
   switch (node.kind) {
@@ -166,6 +182,12 @@ const withSteps = (
   steps.length > 0
     ? { kind: "modified", expression, modifiers: steps as MessagePathStep[], end: 0 }
     : expression;
+
+/** Whether `node` of this structure still has one value for each selected element */
+const isEachOf = (
+  node: MessagePathExpression,
+  { structure }: { structure: MessagePathStructureItem },
+) => isSelection(node) && structure.structureType === "array";
 
 type Checked = { structure: MessagePathStructureItem } | { problem: MessagePathProblem };
 
@@ -226,7 +248,7 @@ function nodeStructure(
         return like(args, node.name === "concat" ? STRING_STRUCTURE : FLOAT64_STRUCTURE);
       }
       if (!several && node.name !== "array" && first && "structure" in first) {
-        const isEach = isSelection(node.args[0]!);
+        const isEach = isEachOf(node.args[0]!, first);
         const result = modifierResultStructure(
           { name: node.name, args: args.slice(1).map(() => 0) },
           isEach ? elementOf(first.structure) : first.structure,
@@ -242,7 +264,7 @@ function nodeStructure(
       const inner = check(node.expression);
       return "problem" in inner
         ? inner
-        : structureAfterSteps(node.modifiers, inner.structure, isSelection(node.expression));
+        : structureAfterSteps(node.modifiers, inner.structure, isEachOf(node.expression, inner));
     }
   }
 }
@@ -264,7 +286,12 @@ function structureAfterSteps(
   let isSelected = isEach;
   let item = input;
   for (const step of steps) {
-    const isWhole = !isSelected || (step.type === "modifier" && step.isCall !== true);
+    const ofAll =
+      isSelected && isListFunction(step) && !modifierResultStructure(step, elementOf(item))
+        ? resultOfList(step, elementOf(item))
+        : undefined;
+    const isWhole =
+      !isSelected || ofAll != undefined || (step.type === "modifier" && step.isCall !== true);
     const from = isWhole ? item : elementOf(item);
     let next: MessagePathStructureItem | undefined;
     switch (step.type) {
@@ -542,7 +569,7 @@ function pointValues(
  */
 function walk(
   value: unknown,
-  parts: readonly MessagePathPart[],
+  allParts: readonly MessagePathPart[],
   index: number,
   resolveTopicArg: ResolveTopicArg | undefined,
   receiveTime: ReceiveTime | undefined,
@@ -550,6 +577,7 @@ function walk(
   missing: "keep" | "drop",
 ): unknown {
   let current = value;
+  let parts = allParts;
   for (let i = index; i < parts.length; i++) {
     const part = parts[i]!;
     // `null` as text is empty, a missing field is not
@@ -607,6 +635,9 @@ function walk(
           current = element.selection.list()[0];
           i = element.next - 1;
           break;
+        }
+        if (!pointSelection(current)) {
+          parts = withListValues(parts, i + 1, current);
         }
         if (start === end) {
           if (first !== last && missing === "drop") {
@@ -861,6 +892,11 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
         return (_message, resolveTopicArg) => resolveTopicArg?.(arg);
       }
       if (parts.some(isRange)) {
+        const index = listFunctionIndex(parts);
+        if (index >= 0) {
+          const list = { ...node, messagePath: parts.slice(0, index) };
+          return compileListFunction(list, parts.slice(index), topicName, "path");
+        }
         return (message, resolveTopicArg, receiveTime) => {
           const points = pointValues(message, parts);
           if (points) {
@@ -934,8 +970,13 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
     case "call":
       return compileCall(node, topicName);
     case "modified": {
-      const inner = compileNode(node.expression, topicName);
       const { modifiers } = node;
+      const index = modifiers.map(mayTakeAll).lastIndexOf(true);
+      const list = withSteps(node.expression, modifiers.slice(0, Math.max(index, 0)));
+      if (index >= 0 && isSelection(list)) {
+        return compileListFunction(list, modifiers.slice(index), topicName, "group");
+      }
+      const inner = compileNode(node.expression, topicName);
       const isEach = isSelection(node.expression);
       return (message, resolveTopicArg, receiveTime) =>
         afterSteps(
@@ -947,6 +988,112 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
         );
     }
   }
+}
+
+/** Whether `part` may take all values of the slice before it */
+const mayTakeAll = (part: MessagePathPart) => isListFunction(part) && part.takesEach !== true;
+
+/** Where the last function in `parts` is that may take all values of the slice before it, or -1 */
+function listFunctionIndex(parts: readonly MessagePathPart[]): number {
+  const index = parts.map(mayTakeAll).lastIndexOf(true);
+  return parts.slice(0, index + 1).some(isRange) ? index : -1;
+}
+
+/**
+ * `list` after `steps`, the first of which takes each of its values or, if it does not fit them,
+ * all: `names[:].length()` counts the letters of each name, `objects[:].length()` the objects.
+ */
+function compileListFunction(
+  list: MessagePathExpression,
+  steps: readonly MessagePathPart[],
+  topicName: string,
+  after: "path" | "group",
+): Evaluate {
+  const values = compileNode(list, topicName);
+  const hasList = compileHasList(list, topicName);
+  // What the filters leave out tells what was selected from
+  const unfiltered = expressionParts(list).some((part) => part.type === "filter")
+    ? compileNode(mapExpression(list, withoutFilters), topicName)
+    : undefined;
+  const fn = steps[0] as MessagePathModifier;
+  return (...args) => {
+    const [, resolveTopicArg, receiveTime] = args;
+    const result = values(...args);
+    let isEach = !isArrayLike(result) || (fn.takesEach ?? false);
+    if (isArrayLike(result) && fn.takesEach == undefined) {
+      // Without any value it is not known what they would be, so there is no result
+      isEach = fitsAny(fn, result) ?? fitsAny(fn, unfiltered?.(...args)) ?? true;
+    }
+    if (isEach && after === "path" && isArrayLike(result)) {
+      // In a path, also older spellings like `.@string` take each value, in a group the whole slice
+      const out: unknown[] = [];
+      for (const each of Array.from(result)) {
+        walk(each, steps, 0, resolveTopicArg, receiveTime, out, "keep");
+      }
+      return out;
+    }
+    return afterSteps(
+      isEach ? result : collected(result as ArrayLike<unknown>, () => hasList?.(...args) !== false),
+      steps,
+      isEach,
+      resolveTopicArg,
+      receiveTime,
+    );
+  };
+}
+
+function withoutFilters(node: MessagePathExpression): MessagePathExpression {
+  const isKept = (part: MessagePathPart) => part.type !== "filter";
+  switch (node.kind) {
+    case "path":
+      return { ...node, messagePath: node.messagePath.filter(isKept) };
+    case "modified":
+      return { ...node, modifiers: node.modifiers.filter(isKept) };
+    default:
+      return node;
+  }
+}
+
+/** Whether `fn` takes one of `values` by itself, or undefined if there is none to tell */
+function fitsAny(fn: MessagePathModifier, values: unknown): boolean | undefined {
+  if (!isArrayLike(values)) {
+    return undefined;
+  }
+  if (ArrayBuffer.isView(values)) {
+    return fitsEach(fn, 0);
+  }
+  if (pointSelection(values)) {
+    return fitsEach(fn, values[0] ?? { x: 0, y: 0, z: 0 });
+  }
+  let result: boolean | undefined;
+  // An ArrayLike has no iterator
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i];
+    if (value != undefined) {
+      if (fitsEach(fn, value)) {
+        return true;
+      }
+      result = false;
+    }
+  }
+  return result;
+}
+
+/** The selected values as one list, or undefined if there is none or nothing in it has a value */
+function collected(
+  values: ArrayLike<unknown>,
+  hasList: () => boolean,
+): ArrayLike<unknown> | undefined {
+  if (values.length === 0) {
+    return hasList() ? [] : undefined;
+  }
+  // These have no gaps
+  if (ArrayBuffer.isView(values) || pointSelection(values)) {
+    return values;
+  }
+  const present = Array.from(values).filter((each) => each != undefined);
+  return present.length > 0 ? present : undefined;
 }
 
 function compileCall(
@@ -961,7 +1108,7 @@ function compileCall(
     if (first == undefined || value == undefined || args.length > 1) {
       return () => undefined;
     }
-    const hasList = first.kind === "path" ? compileHasList(first, topicName) : undefined;
+    const hasList = compileHasList(first, topicName);
     return (message, resolveTopicArg, receiveTime) => {
       const result = value(message, resolveTopicArg, receiveTime);
       if (!isArrayLike(result)) {
@@ -970,12 +1117,7 @@ function compileCall(
       if (areEach[0] !== true) {
         return result;
       }
-      if (result.length === 0) {
-        // Nothing selected, or nothing to select from
-        return hasList?.(message, resolveTopicArg, receiveTime) === false ? undefined : [];
-      }
-      const values = Array.from(result).filter((each) => each != undefined);
-      return values.length > 0 ? values : undefined;
+      return collected(result, () => hasList?.(message, resolveTopicArg, receiveTime) !== false);
     };
   }
   const several = Object.hasOwn(SEVERAL_VALUES, name) ? SEVERAL_VALUES[name] : undefined;
@@ -1005,10 +1147,14 @@ function compileCall(
 }
 
 /** Whether the list is there that the first slice of a path like `/a.b[:]{x>1}` selects from */
-function compileHasList(
-  path: Extract<MessagePathExpression, { kind: "path" }>,
-  topicName: string,
-): Evaluate {
+function compileHasList(node: MessagePathExpression, topicName: string): Evaluate | undefined {
+  let path = node;
+  while (path.kind === "modified") {
+    path = path.expression;
+  }
+  if (path.kind !== "path" || !path.messagePath.some(isRange)) {
+    return undefined;
+  }
   const index = path.messagePath.findIndex(isRange);
   const list = compileNode({ ...path, messagePath: path.messagePath.slice(0, index) }, topicName);
   return (...args) => isArrayLike(list(...args));
@@ -1028,7 +1174,9 @@ function afterSteps(
 ): unknown {
   let current = value;
   let isSelected = isEach;
+  let unfiltered: unknown; // before the filters that follow each other, as in `walk`
   for (const step of steps) {
+    unfiltered = step.type === "filter" ? (unfiltered ?? current) : undefined;
     // eslint-disable-next-line @digitalis/strict-equality
     const isNullText = current === null && step.type === "modifier" && step.name === "string";
     if (current == undefined && !isNullText) {
@@ -1048,9 +1196,11 @@ function afterSteps(
       isSelected = true;
     } else if (isSelected && !(step.type === "modifier" && step.isCall !== true)) {
       const values = Array.from(current as ArrayLike<unknown>);
+      const list = isArrayLike(unfiltered) ? unfiltered : values;
+      const [bound] = withListValues([step], 0, list);
       current =
-        step.type === "filter"
-          ? values.filter((each) => filterMatches(step, each, messageField))
+        bound?.type === "filter"
+          ? values.filter((each) => filterMatches(bound, each, messageField))
           : values.map((each) => next(each));
     } else if (isSelected) {
       current = withoutGaps(current as ArrayLike<unknown>, next);
@@ -1095,42 +1245,111 @@ export function filterMatches(
 ): boolean {
   const { expression } = filter;
   return expression
-    ? isCondition(expression) && conditionMatches(expression, value)
-    : comparisonsMatch(filter, value, getField);
+    ? isTest(expression) && conditionTruth(expression, value) === true
+    : comparisonsTruth(filter, value, getField) === true;
 }
 
-/**
- * Whether an expression is true for `value`, like `comparisonsMatch`: a missing value makes only its
- * own comparison false.
- */
-export function conditionMatches(node: MessagePathExpression, value: unknown): boolean {
+/** Whether an expression is true for `value`, like `comparisonsTruth` */
+export function conditionTruth(node: MessagePathExpression, value: unknown): boolean | undefined {
   if (node.kind === "modified" && node.modifiers.length === 0) {
-    return conditionMatches(node.expression, value);
+    return conditionTruth(node.expression, value);
   }
   if (node.kind === "unary" && node.op === "not") {
-    return !conditionMatches(node.operand, value);
+    const operand = conditionTruth(node.operand, value);
+    return operand == undefined ? undefined : !operand;
   }
   if (node.kind !== "binary" || !isCondition(node)) {
-    return Boolean(evaluateExpression(node, "", value));
+    const result = evaluateExpression(node, "", value);
+    return result == undefined ? undefined : Boolean(result);
   }
   const { op, left, right } = node;
   if (op === "and" || op === "or") {
-    const isLeft = conditionMatches(left, value);
-    return op === "and"
-      ? isLeft && conditionMatches(right, value)
-      : isLeft || conditionMatches(right, value);
+    return combineTruths(op, [conditionTruth(left, value), conditionTruth(right, value)]);
   }
   const isNull = (each: MessagePathExpression) =>
     // eslint-disable-next-line @digitalis/strict-equality
     each.kind === "literal" && each.value === null;
   const [a, b] = [left, right].map((each) =>
-    isCondition(each) ? conditionMatches(each, value) : evaluateExpression(each, "", value),
+    isCondition(each) ? conditionTruth(each, value) : evaluateExpression(each, "", value),
   );
   if (isNull(left) || isNull(right)) {
-    const isMissing = (isNull(left) ? b : a) == undefined;
-    return op === "==" ? isMissing : op === "!=" && !isMissing;
+    return nullTruth(op, isNull(left) ? b : a);
   }
-  return a != undefined && b != undefined && compareValues(op, a, b) === true;
+  return a == undefined || b == undefined ? undefined : compareValues(op, a, b);
+}
+
+const listFilters = new WeakMap<MessagePathFilter, boolean>();
+
+/** Whether `filter` has a function like `score.max()`, which can be that of the whole list */
+function usesList(filter: MessagePathFilter): boolean {
+  let result = listFilters.get(filter);
+  if (result == undefined) {
+    const steps = filter.expression
+      ? expressionParts(filter.expression)
+      : filterComparisons(filter).flatMap(({ modifiers = [] }) => modifiers);
+    result = steps.some(isArrayReducer);
+    listFilters.set(filter, result);
+  }
+  return result;
+}
+
+/**
+ * `parts` with the numbers of the whole `list` in the filters from `index` on: `score.max()` in
+ * `objects[:]{score==score.max()}` is the largest score, unless each object has a list of scores.
+ */
+export function withListValues(
+  parts: readonly MessagePathPart[],
+  index: number,
+  list: ArrayLike<unknown>,
+): readonly MessagePathPart[] {
+  let result: MessagePathPart[] | undefined;
+  for (let i = index; ; i++) {
+    const part = parts[i];
+    if (part?.type !== "filter") {
+      return result ?? parts;
+    }
+    if (usesList(part)) {
+      result ??= [...parts];
+      const expression = filterToExpression(part);
+      const test = mapExpression(expression, (node) => ofList(node, list));
+      // A number alone is no test, so `score.max()` becomes `not not 3`
+      const not = (operand: MessagePathExpression): MessagePathExpression => ({
+        kind: "unary",
+        op: "not",
+        operand,
+      });
+      result[i] = filterOfExpression(
+        isTest(test) || !isTest(expression) ? test : not(not(test)),
+        part,
+      );
+    }
+  }
+}
+
+/** The number that `node` gives for the whole list, or `node` if it has no function of a list */
+function ofList(node: MessagePathExpression, list: ArrayLike<unknown>): MessagePathExpression {
+  const steps =
+    node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
+  const index = steps.findIndex(isArrayReducer);
+  if (index < 0 || expressionPaths(node).next().done === true) {
+    return node;
+  }
+  const before = steps.slice(0, index);
+  const inner: MessagePathExpression =
+    node.kind === "path"
+      ? { ...node, messagePath: before }
+      : withSteps((node as Extract<typeof node, { kind: "modified" }>).expression, before);
+  const values = Array.from(list, (each) => evaluateExpression(inner, "", each)).filter(
+    (each) => each != undefined,
+  );
+  if (
+    values.length === 0 ||
+    !values.every((each) => typeof each === "number" || typeof each === "bigint")
+  ) {
+    return node;
+  }
+  const value = applyModifier(values, steps[index] as MessagePathModifier) as number | undefined;
+  return withSteps({ kind: "literal", value }, steps.slice(index + 1));
 }
 
 const compiled = new WeakMap<MessagePathExpression, Evaluate>();
@@ -1164,14 +1383,38 @@ export function messagePathValues(
 ): unknown[] {
   enterMessage(path, message);
   const values: unknown[] = [];
-  if (path.messagePath[0]?.type === "expression") {
-    forEachExpressionValue(path, message, resolveTopicArg, receiveTime, (value) => {
+  const calculated = withListFunctions(path);
+  if (calculated.messagePath[0]?.type === "expression") {
+    forEachExpressionValue(calculated, message, resolveTopicArg, receiveTime, (value) => {
       values.push(value);
     });
   } else {
     walk(message, path.messagePath, 0, resolveTopicArg, receiveTime, values, "drop");
   }
   return values;
+}
+
+const calculatedPaths = new WeakMap<readonly MessagePathPart[], readonly MessagePathPart[]>();
+
+/** `path` as one expression if it has a function that may take all values of a slice, else itself */
+export function withListFunctions<T extends Pick<MessagePath, "topicName" | "messagePath">>(
+  path: T,
+): T {
+  const { topicName, messagePath } = path;
+  let result = calculatedPaths.get(messagePath);
+  if (!result) {
+    const [first, ...steps] = messagePath;
+    const isExpression = first?.type === "expression";
+    const isList = isExpression
+      ? isSelection(first.expression) && steps.some(mayTakeAll)
+      : listFunctionIndex(messagePath) >= 0;
+    const expression: MessagePathExpression = isExpression
+      ? withSteps(first.expression, steps)
+      : { kind: "path", topicName, topicNameRepr: "", messagePath };
+    result = isList ? [{ type: "expression", expression, repr: "" }] : messagePath;
+    calculatedPaths.set(messagePath, result);
+  }
+  return result === messagePath ? path : { ...path, messagePath: result };
 }
 
 /**
@@ -1186,7 +1429,7 @@ export function forEachExpressionValue(
   receiveTime: ReceiveTime | undefined,
   fn: (value: unknown, index: number | undefined) => void,
 ): void {
-  const parts = path.messagePath;
+  const parts = withListFunctions(path).messagePath;
   const first = parts[0];
   if (first?.type !== "expression") {
     return;

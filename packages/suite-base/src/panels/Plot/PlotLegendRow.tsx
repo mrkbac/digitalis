@@ -26,11 +26,13 @@ import classes from "./PlotLegendRow.module.css";
 import { PlotPathEditor } from "./PlotPathEditor";
 import { formatStat } from "./RangeStats";
 import { PLOT_BUTTONS } from "./buttons";
-import { PlotPath, plotPathDisplayName } from "./utils/config";
+import { isReferenceLinePlotPathType, PlotPath, plotPathDisplayName } from "./utils/config";
+import { formatTransform, seriesTransform } from "./utils/seriesTransform";
 
 const {
   toggleSeries: ToggleButton,
   addSeries: AddButton,
+  adjustSeries: AdjustButton,
   seriesSettings: SettingsButton,
   deleteSeries: DeleteButton,
 } = PLOT_BUTTONS;
@@ -48,6 +50,9 @@ type PlotLegendRowProps = Immutable<{
   onStartEdit: () => void;
   onEndEdit: () => void;
   supportsStreamModifiers: boolean;
+  isAdjusting?: boolean;
+  /** Scale and shift this line by hand; unset where the plot draws something else than the values */
+  onAdjust?: () => void;
 }>;
 
 /**
@@ -92,12 +97,15 @@ export function PlotLegendRow({
   onStartEdit,
   onEndEdit,
   supportsStreamModifiers,
+  isAdjusting = false,
+  onAdjust,
 }: PlotLegendRowProps): React.JSX.Element {
   const { openPanelSettings } = useWorkspaceActions();
   const { id: panelId } = usePanelContext();
   const { setSelectedPanelIds } = useSelectedPanels();
   const { t } = useTranslation("plot");
   const toggleTitle = usePanelButtonTitle(ToggleButton);
+  const adjustTitle = usePanelButtonTitle(AdjustButton);
   const settingsTitle = usePanelButtonTitle(SettingsButton);
   const deleteTitle = usePanelButtonTitle(DeleteButton);
 
@@ -144,6 +152,9 @@ export function PlotLegendRow({
     }
     savePaths(newPaths);
   };
+
+  const isLine = !isReferenceLinePlotPathType(path) && (path.drawAs ?? "line") === "line";
+  const transformText = isLine && onAdjust ? formatTransform(seriesTransform(path)) : "";
 
   const showPlotValuesInLegend = value != undefined;
 
@@ -210,6 +221,17 @@ export function PlotLegendRow({
             {plotPathDisplayName(path, index)}
           </Typography>
         )}
+        {transformText !== "" && !editing && (
+          <Typography
+            noWrap
+            variant="body2"
+            color="textSecondary"
+            title={t("scaledSeriesHint")}
+            data-testid="plot-legend-transform"
+          >
+            {transformText}
+          </Typography>
+        )}
         {hasMismatchedDataLength && (
           <Tooltip
             placement="top"
@@ -233,6 +255,20 @@ export function PlotLegendRow({
         </div>
       )}
       <div className={classes.actionButton}>
+        {onAdjust && isLine && path.enabled && (
+          <ButtonBase
+            title={adjustTitle}
+            aria-label={adjustTitle}
+            aria-pressed={isAdjusting}
+            onClick={(event) => {
+              event.stopPropagation();
+              onAdjust();
+            }}
+            data-testid="adjust-series"
+          >
+            <AdjustButton.icon style={{ fontSize: fontSize.title }} />
+          </ButtonBase>
+        )}
         <ButtonBase
           title={settingsTitle}
           aria-label={settingsTitle}

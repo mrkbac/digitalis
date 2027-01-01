@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* Above the bars at the bottom: the top of a panel has its controls and, mostly, what was found */
+.anchor {
+  position: relative;
+  flex: none;
+  height: 0;
+  /* Over a fullscreen panel, as the playback bar */
+  z-index: 100001;
+}
+
+.box {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 100% - 16px);
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--radius-sheet);
+  background-color: var(--background-menu);
+  box-shadow: var(--elevation-float);
+}
+
+/* Above the card that edits the cut */
+.aboveCut {
+  bottom: 60px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+}
+
+.row button {
+  flex: none;
+
+  @media (pointer: coarse) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* As high with the button as without */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+
+  @media (pointer: coarse) {
+    height: 32px;
+  }
+}
+
+.error {
+  color: var(--error);
+}

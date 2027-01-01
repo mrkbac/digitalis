@@ -461,7 +461,7 @@ class PathParser {
     this.#isInFilter = true;
     const expression = this.#enclosed("{", "}", () => this.#spacedExpression());
     this.#isInFilter = wasInFilter;
-    // `{(a)}`: a value alone is not a truth test
+    // `{5}`: a constant is not a test
     if (["path", "literal", "variable"].includes(expression.kind)) {
       this.#fail(this.#pos - 1);
     }
@@ -504,10 +504,6 @@ class PathParser {
       // Only a named field can be missing
       return comparison.value == undefined ? this.#fail() : comparison;
     });
-    // `{(a)}`: a bare field alone is not a truth test
-    if (filter.repr.startsWith("(") && !filter.logic && !filter.operator) {
-      this.#fail(this.#pos - 1);
-    }
     return { ...filter, loc: { start, end: this.#pos } };
   }
 

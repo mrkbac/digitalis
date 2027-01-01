@@ -21,6 +21,7 @@ export * from "./exportRecording";
 export * from "./extensionsSettings";
 export * from "./gauge";
 export * from "./general";
+export * from "./goTo";
 export * from "./httpErrors";
 export * from "./incompatibleLayoutVersion";
 export * from "./keyboardShortcuts";

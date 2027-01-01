@@ -121,6 +121,15 @@ const FILTERS = [
   '{@in("map").z - z>1}',
   "{x - (x).@min<20}",
   "{ring % 2==0}",
+  "{intensity}",
+  "{missing}",
+  "{not missing==1}",
+  "{not missing}",
+  "{not missing==null}",
+  "{not (missing==1 and z>1)}",
+  "{not (z>1 and not (x<2 or missing))}",
+  "{not (x - 1<y and z>0)}",
+  '{not @in("map").z<3}',
 ];
 
 /** Frames of scan `slot`, each of which is somewhere else */

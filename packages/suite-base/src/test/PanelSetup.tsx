@@ -18,7 +18,7 @@ import { TFunction } from "i18next";
 import { ComponentProps, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { MessageEvent, ParameterValue, RegisterMessageConverterArgs } from "@digitalis/suite";
+import { MessageEvent, ParameterValue, RegisterMessageConverterArgs, Time } from "@digitalis/suite";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
@@ -75,6 +75,8 @@ export type Fixture = {
   setPublishers?: (publisherId: string, advertisements: AdvertiseOptions[]) => void;
   setSubscriptions?: ComponentProps<typeof MockMessagePipelineProvider>["setSubscriptions"];
   setParameter?: (key: string, value: ParameterValue) => void;
+  pausePlayback?: () => void;
+  seekPlayback?: (time: Time) => void;
   callService?: (service: string, request: unknown) => Promise<unknown>;
   messageConverters?: readonly RegisterMessageConverterArgs<unknown>[];
   panelState?: Partial<PanelStateStore>;
@@ -185,8 +187,8 @@ function UnconnectedPanelSetup(props: UnconnectedProps): React.JSX.Element | nul
         progress={progress}
         publish={publish}
         startPlayback={noop}
-        pausePlayback={noop}
-        seekPlayback={noop}
+        pausePlayback={props.fixture?.pausePlayback ?? noop}
+        seekPlayback={props.fixture?.seekPlayback ?? noop}
         setPublishers={setPublishers}
         setSubscriptions={setSubscriptions}
         setParameter={setParameter}

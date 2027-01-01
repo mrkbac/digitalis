@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as _ from "lodash-es";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import { ContributeCommandsContext } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { FilterBar, FilterField } from "@digitalis/suite-base/components/FilterBar";
+import { useGoToStore } from "@digitalis/suite-base/components/GoTo/store";
+import { filterLiteral } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectIsPlaying } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
@@ -44,6 +47,13 @@ import {
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { Typography } from "@digitalis/suite-base/ui";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+
+/** Opens the "Go to" box with the shown value, which typing replaces, e.g. by `> 80` */
+function goToValue(path: string, value: unknown): void {
+  const literal = filterLiteral(value);
+  const text = literal != undefined ? `${path} == ${literal}` : `${path} `;
+  useGoToStore.getState().show({ text, selection: { start: path.length + 1, end: text.length } });
+}
 
 const RawMessages = (props: PropsRawMessages): React.JSX.Element => {
   const { config, saveConfig } = props;
@@ -85,7 +95,10 @@ const RawMessages = (props: PropsRawMessages): React.JSX.Element => {
     setSearch((old) => (old == undefined ? "" : undefined));
   }, []);
 
+  // Not in a guide's demo, whose data the app's box knows nothing of
+  const isApp = useContext(ContributeCommandsContext);
   const valueRenderer = useValueRenderer({
+    onGoTo: canStep && isApp ? goToValue : undefined,
     datatypes,
     hoverObserverClassName: classes.hoverObserver!,
     onTopicPathChange,

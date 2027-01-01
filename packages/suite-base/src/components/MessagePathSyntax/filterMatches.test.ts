@@ -122,7 +122,12 @@ describe("filterMatches", () => {
       ["a==1 and b==2", { a: 1, b: 3 }, false],
       ["not enabled", { enabled: false }, true],
       ["not enabled", { enabled: true }, false],
-      ["not enabled", {}, true],
+      // Nothing is known about what is missing
+      ["not enabled", {}, false],
+      ["not enabled==true", {}, false],
+      ["enabled", { enabled: true }, true],
+      ["enabled", { enabled: false }, false],
+      ["enabled", {}, false],
       ["not a==1", { a: 2 }, true],
       // `and` binds tighter than `or`, parentheses group
       ["a==1 or a==2 and b==1", { a: 1, b: 0 }, true],

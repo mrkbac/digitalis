@@ -14,6 +14,16 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Find a value",
+      intro: "Go to where a condition becomes true, like finding text in an editor.",
+      steps: [
+        "Open the time menu in the playback bar and click **Go to time or value…**.",
+        "Type a condition, e.g. `/battery.percentage < 20`.",
+        "Click **Next match** or **Previous match**.",
+        "Or type a time: `1:30` from the start, `+5s` from now, or a date.",
+      ],
+    },
+    {
       title: "Step through a topic message by message",
       steps: [
         "Click an image, a camera in **Camera Grid** or a panel that shows one topic.",

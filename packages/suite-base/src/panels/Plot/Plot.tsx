@@ -52,6 +52,7 @@ import {
   PlotPath,
   getPlotMode,
   isReferenceLinePlotPathType,
+  plotPathDisplayName,
 } from "@digitalis/suite-base/panels/Plot/utils/config";
 import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/shared/measureModeEscapeHandler";
 import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
@@ -70,12 +71,14 @@ import classes from "./Plot.module.css";
 import { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegend, sameValues } from "./PlotLegend";
 import { RangeStatsTable } from "./RangeStats";
+import { SeriesAdjustOverlay } from "./SeriesAdjustOverlay";
 import useGlobalSync from "./hooks/useGlobalSync";
 import usePlotDataHandling from "./hooks/usePlotDataHandling";
 import usePlotPanelSettings from "./hooks/usePlotPanelSettings";
 import useRenderer from "./hooks/useRenderer";
 import useSubscriptions from "./hooks/useSubscriptions";
 import { plottableFields } from "./utils/plottableFields";
+import { SeriesTransform, seriesTransform, transformToSettings } from "./utils/seriesTransform";
 
 /** The user's axis label, or the fallback when there is none */
 const labelOr = (label: string | undefined, fallback: string): string =>
@@ -264,6 +267,39 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     [coordinator],
   );
 
+  // The series scaled by hand. It ends when another series takes its place.
+  const [adjusting, setAdjusting] = useState<{ index: number; value: string } | undefined>();
+  const canAdjust = plotMode === "time";
+  const adjustedPath = adjusting && canAdjust ? config.paths[adjusting.index] : undefined;
+  const isAdjusting = adjustedPath?.enabled === true && adjustedPath.value === adjusting?.value;
+  const toggleAdjusting = useCallback(
+    (index: number) => {
+      setBoxZoomActive(false);
+      setAdjusting((previous) => {
+        const value = series[index]?.value;
+        return value == undefined || (previous?.index === index && previous.value === value)
+          ? undefined
+          : { index, value };
+      });
+    },
+    [series],
+  );
+  const stopAdjusting = useCallback(() => {
+    setAdjusting(undefined);
+  }, []);
+  const saveTransform = (transform: SeriesTransform) => {
+    saveConfig((previous) => ({
+      ...previous,
+      paths: previous.paths.map((path, index) =>
+        index === adjusting?.index ? { ...path, ...transformToSettings(transform) } : path,
+      ),
+    }));
+  };
+  const transforms = useMemo(
+    () => (canAdjust ? config.paths.map(seriesTransform) : undefined),
+    [canAdjust, config.paths],
+  );
+
   const mergedKeyDownHandlers = useMemo(() => {
     const measureEscape = createMeasureModeEscapeHandler(deltaMeasureMode);
     return shortcutKeyHandlers(PLOT_SHORTCUTS, {
@@ -277,6 +313,10 @@ const Plot = (props: PlotProps): React.JSX.Element => {
         return true;
       },
       "plot.cancel": () => {
+        if (isAdjusting) {
+          stopAdjusting();
+          return true;
+        }
         if (boxZoomActive) {
           setBoxZoomActive(false);
           return true;
@@ -284,7 +324,15 @@ const Plot = (props: PlotProps): React.JSX.Element => {
         return measureEscape();
       },
     });
-  }, [boxZoomActive, deltaMeasureMode, isHovered, keyDownHandlers, toggleBoxZoom]);
+  }, [
+    boxZoomActive,
+    deltaMeasureMode,
+    isAdjusting,
+    isHovered,
+    keyDownHandlers,
+    stopAdjusting,
+    toggleBoxZoom,
+  ]);
 
   useEffect(() => {
     const structures = messagePathStructures(datatypes);
@@ -498,6 +546,8 @@ const Plot = (props: PlotProps): React.JSX.Element => {
             showValues={config.showPlotValuesInLegend}
             hoveredValuesBySeriesIndex={hoveredValuesBySeriesIndex}
             supportsStreamModifiers={xAxisMode === "timestamp"}
+            adjustingIndex={isAdjusting ? adjusting.index : undefined}
+            onAdjustSeries={canAdjust ? toggleAdjusting : undefined}
           />
         )}
         <Tooltip
@@ -535,6 +585,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
               markerA={deltaMeasureMode.markerA}
               markerB={deltaMeasureMode.markerB}
               colorsByDatasetIndex={colorsByDatasetIndex}
+              transformsByConfigIndex={transforms}
               deltaRowLabel={t("delta")}
               xColumnLabel={
                 plotMode === "fft"
@@ -562,6 +613,18 @@ const Plot = (props: PlotProps): React.JSX.Element => {
                 />
               )}
             </DeltaMarkerBars>
+            {coordinator && adjusting && isAdjusting && (
+              <SeriesAdjustOverlay
+                key={adjusting.index}
+                coordinator={coordinator}
+                configIndex={adjusting.index}
+                name={plotPathDisplayName(adjustedPath, adjusting.index)}
+                color={getLineColor(adjustedPath.color, adjusting.index)}
+                transform={transforms?.[adjusting.index]}
+                onChange={saveTransform}
+                onDone={stopAdjusting}
+              />
+            )}
             {boxZoomActive && (
               <BoxZoomOverlay
                 onZoom={handleBoxZoom}

@@ -28,6 +28,8 @@ export function buildThresholdFills(
     datasets.forEach((dataset, index) => {
       if (
         dataset.data.length === 0 ||
+        // Its values can't be compared with the line, which is on the axis
+        dataset.transform != undefined ||
         (dataset.yAxisID ?? "y") !== scaleID ||
         (line.shadeSeries != undefined && !line.shadeSeries.includes(index))
       ) {
