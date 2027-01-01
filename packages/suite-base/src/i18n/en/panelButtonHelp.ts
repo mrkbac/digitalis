@@ -49,6 +49,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   plotToggleSeries: "Hides or shows a series.",
   plotAddSeries:
     "Type a field to plot, with suggestions. A message (e.g. a vector) adds one series per numeric field. You can also drop fields or topics onto the plot.",
+  plotAdjustSeries:
+    "Scales and shifts one line, so small and large values fit in one plot. Its values stay as they are.",
   plotSeriesSettings:
     "Opens the series in the settings sidebar: label, color, line style, timestamp.",
   plotDeleteSeries: "Removes the series from the plot.",

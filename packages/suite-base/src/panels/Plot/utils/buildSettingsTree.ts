@@ -164,6 +164,21 @@ function lineFields(
         },
       }),
     yAxisId: yAxisField(axis, t),
+    yScale: {
+      input: "number",
+      label: t("seriesScale"),
+      help: t("seriesScaleHelp"),
+      value: path.yScale,
+      placeholder: "1",
+      error: path.yScale === 0 ? t("seriesScaleError") : undefined,
+    },
+    yOffset: {
+      input: "number",
+      label: t("seriesOffset"),
+      help: t("seriesOffsetHelp"),
+      value: path.yOffset,
+      placeholder: "0",
+    },
   };
 }
 

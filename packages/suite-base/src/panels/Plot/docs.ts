@@ -94,6 +94,19 @@ const docs: PanelDocs = {
       } satisfies Partial<PlotConfig>,
     },
     {
+      title: "Fit small and large values in one plot",
+      intro:
+        "Scale and shift one line. The legend, tooltips and exports keep its values, and the legend shows the scale.",
+      steps: [
+        "Click **Scale and shift** next to the series in the legend.",
+        "Click **Fit**, or drag the plot to shift the line and scroll or pinch to scale it.",
+        "For exact numbers, set **Scale** and **Offset** in **Settings › Series**.",
+      ],
+      demo: {
+        paths: [series(DEMO_X), series(DEMO_SPEED, { yScale: 5 })],
+      } satisfies Partial<PlotConfig>,
+    },
+    {
       title: "See where a sensor dropped out",
       intro: "The line has a gap where messages stopped.",
       steps: [

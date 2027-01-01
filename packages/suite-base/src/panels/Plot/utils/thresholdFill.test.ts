@@ -37,6 +37,12 @@ describe("buildThresholdFills", () => {
     });
   });
 
+  it("leaves out a scaled series, whose line can't be compared with the axis", () => {
+    const line = { value: 2, color: "#f00", shade: "above" as const };
+    const scaled = { ...primary, transform: { scale: 2, offset: 0 } };
+    expect(buildThresholdFills([scaled], [line])).toEqual([]);
+  });
+
   it("shades below on the secondary axis", () => {
     const fills = buildThresholdFills(
       [primary, secondary],

@@ -72,6 +72,7 @@ import type { PackedDataset } from "./utils/packedDataset";
 import { pinchEvents } from "./utils/pinchEvents";
 import { RangeStat } from "./utils/rangeStats";
 import { getSeriesTimestamp } from "./utils/seriesTimestamp";
+import { drawnY, seriesTransform } from "./utils/seriesTransform";
 import { pathToSubscribePayload } from "./utils/subscription";
 
 const log = Logger.getLogger(__filename);
@@ -487,12 +488,12 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     if (!this.datasetsBuilder.getPointsAt) {
       return;
     }
-    const placed = filterMap(this.series, ({ configIndex, color, enabled, yAxisID }) => {
+    const placed = filterMap(this.series, ({ configIndex, color, enabled, yAxisID, transform }) => {
       const point = enabled ? this.playheadPoints[configIndex] : undefined;
       const left = getPixelForXValue(this.latestXScale, point?.x);
       const top = getPixelForYValue(
         yAxisID === "y2" ? this.latestY2Scale : this.latestYScale,
-        point?.y,
+        point && drawnY(transform, point.y),
       );
       return left != undefined && top != undefined ? { configIndex, color, left, top } : undefined;
     });
@@ -729,6 +730,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         interpolation: path.lineInterpolation ?? "linear",
         breakAtDropouts: path.breakAtDropouts ?? true,
         yAxisID: isOnSecondaryAxis(config, path) ? "y2" : "y",
+        transform: this.analysis ? undefined : seriesTransform(path),
         smoothing: path.smoothing ?? 0,
         drawAs: path.drawAs,
         rollingFunction: path.rollingFunction,
@@ -810,11 +812,14 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       newSeries.some((item, idx) => {
         const old = this.series[idx];
         return (
-          item.key !== old?.key || item.enabled !== old.enabled || item.yAxisID !== old.yAxisID
+          item.key !== old?.key ||
+          item.enabled !== old.enabled ||
+          item.yAxisID !== old.yAxisID ||
+          !_.isEqual(item.transform, old.transform)
         );
       });
     if (seriesChanged) {
-      // A removed or moved series' old extremes no longer belong on the axis
+      // A removed, moved or rescaled series' old extremes no longer belong on the axis
       this.updateAction.resetHeldYRange = true;
     }
     this.series = newSeries;
@@ -895,6 +900,47 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.emit("timeseriesBounds", x);
     }
     this.queueDispatchRender();
+  }
+
+  /**
+   * Keep the y axes where they are while a series is scaled by hand: a fitted axis would follow the
+   * line and undo part of each move.
+   */
+  public holdYAxes(): void {
+    const toBounds = (scale: YScale | undefined) => scale && { min: scale.min, max: scale.max };
+    this.setFittedYBounds(toBounds(this.latestYScale), toBounds(this.latestY2Scale));
+  }
+
+  /** Fit the y axes to the data again after `holdYAxes` */
+  public releaseYAxes(): void {
+    this.setFittedYBounds(this.configBounds.y, this.configY2Bounds);
+  }
+
+  private setFittedYBounds(
+    y: Partial<Bounds1D> | undefined,
+    y2: Partial<Bounds1D> | undefined,
+  ): void {
+    // A zoomed or panned y stays as it is
+    if (this.yInteracted) {
+      return;
+    }
+    this.updateAction.yBounds = y;
+    this.updateAction.y2Bounds = y2;
+    this.queueDispatchRender();
+  }
+
+  /** The y axis `configIndex` is drawn against, and how far its values reach in view */
+  public async getSeriesYRange(
+    configIndex: number,
+  ): Promise<{ axis: YScale; range: Bounds1D } | undefined> {
+    const range = (await this.getRangeStats()).find((stat) => stat.configIndex === configIndex);
+    const axis = this.getSeriesYAxis(configIndex);
+    return range && axis ? { axis, range: { min: range.min, max: range.max } } : undefined;
+  }
+
+  public getSeriesYAxis(configIndex: number): YScale | undefined {
+    const item = this.series.find((candidate) => candidate.configIndex === configIndex);
+    return item?.yAxisID === "y2" ? this.latestY2Scale : this.latestYScale;
   }
 
   public resetBounds(): void {

@@ -42,6 +42,9 @@ export type PlotPath = BasePlotPath & {
   breakAtDropouts?: boolean;
   /** `id` of the secondary y-axis the series is drawn against; unset or unknown is the primary. */
   yAxisId?: string;
+  /** The series is drawn at `value * yScale + yOffset`, see `seriesTransform`; 1 and 0 if unset */
+  yScale?: number;
+  yOffset?: number;
   /** Per-series x-value path for "Path (accumulated)" plots; falls back to the panel x-axis path. */
   xValuePath?: string;
   /** Trailing rolling window in samples for timestamp plots. 0 or unset disables it. */

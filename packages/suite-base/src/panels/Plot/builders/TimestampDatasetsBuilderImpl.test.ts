@@ -424,6 +424,26 @@ describe("TimestampDatasetsBuilderImpl", () => {
     });
   });
 
+  it("keeps the detail of a scaled line in view", () => {
+    // Values up to 0.001 on an axis from 0 to 300: below a pixel unless scaled
+    const drawn = (transform?: SeriesItem["transform"]) => {
+      const builder = build([seriesItem("0", { transform })]);
+      const wave = (x: number) => ((x * 7) % 11) * 1e-4;
+      builder.applyAction({
+        type: "append-full",
+        series: key,
+        items: items(range(0, 5000), wave),
+      });
+      return builder.getViewportDatasets({
+        size: { width: 300, height: 300 },
+        bounds: { y: { min: 0, max: 300 } },
+      }).datasetsByConfigIndex[0]!;
+    };
+    const scaled = drawn({ scale: 300_000, offset: 0 });
+    expect(Math.max(...scaled.data.map(({ y }) => y))).toBe(1e-3);
+    expect(scaled.data.length).toBeGreaterThan(drawn().data.length);
+  });
+
   describe("dropouts", () => {
     const withDropout = [...range(0, 20), ...range(50, 70)];
     const drawnXs = (
