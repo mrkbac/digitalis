@@ -895,7 +895,7 @@ export class McapIterableSource implements ISerializedIterableSource {
     }
     const { inner } = await this.#pool.acquire(this, this.#hydrator);
     try {
-      return await inner.getTopicCoverage?.(args);
+      return args.abort?.aborted === true ? undefined : await inner.getTopicCoverage?.(args);
     } finally {
       this.#pool.release(this);
     }

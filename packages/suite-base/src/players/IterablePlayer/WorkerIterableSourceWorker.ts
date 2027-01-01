@@ -44,8 +44,11 @@ export class WorkerIterableSourceWorker<MessageType = unknown> {
     await this.#source.setCompareOffsets?.(offsetsSec, request);
   }
 
-  public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
-    return await this.#source.getTopicCoverage?.(args);
+  public async getTopicCoverage(
+    args: Omit<TopicCoverageArgs, "abort">,
+    abort?: AbortSignal,
+  ): Promise<CoverageSpan[] | undefined> {
+    return await this.#source.getTopicCoverage?.({ ...args, abort });
   }
 
   public async getBackfillMessages(

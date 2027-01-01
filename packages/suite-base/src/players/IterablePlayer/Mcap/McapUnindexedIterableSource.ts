@@ -469,6 +469,9 @@ export class McapUnindexedIterableSource implements ISerializedIterableSource {
       return undefined;
     }
     const channelInfoById = this.#channelInfoById;
+    if (![...channelInfoById.values()].some(({ channel }) => channel.topic === topic)) {
+      return undefined;
+    }
     function* times() {
       for (let i = 0; i < index!.count; i++) {
         if (channelInfoById.get(index!.channels[i]!)?.channel.topic === topic) {

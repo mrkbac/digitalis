@@ -235,7 +235,7 @@ export interface IIterableSource<MessageType = unknown> {
 
   /**
    * Optional: when a topic has messages, found without reading the messages themselves. Undefined
-   * if the recording doesn't tell, e.g. as it has no index.
+   * if the recording doesn't have the topic or doesn't tell, e.g. as it has no index.
    */
   getTopicCoverage?: (args: TopicCoverageArgs) => Promise<CoverageSpan[] | undefined>;
 

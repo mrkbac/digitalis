@@ -192,7 +192,7 @@ export class BagIterableSource implements ISerializedIterableSource {
     resolution,
   }: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
     const bag = this.#bag;
-    if (!bag) {
+    if (!bag || ![...bag.connections.values()].some((connection) => connection.topic === topic)) {
       return undefined;
     }
     const spans = filterMap(bag.chunkInfos, ({ startTime, endTime, connections }) => {

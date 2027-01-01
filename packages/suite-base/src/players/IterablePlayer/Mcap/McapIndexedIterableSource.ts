@@ -583,6 +583,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
   public async getTopicCoverage({
     topic,
     resolution,
+    abort,
   }: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
     const reader = this.#reader;
     const chunks = reader.chunkIndexes;
@@ -593,6 +594,9 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     const channelIds = [...this.#channelInfoById.values()].flatMap(({ channel }) =>
       channel.topic === topic ? [channel.id] : [],
     );
+    if (channelIds.length === 0) {
+      return undefined;
+    }
     const durationOf = ({ messageStartTime, messageEndTime }: McapTypes.ChunkIndex) =>
       nanoSecToSec(messageEndTime - messageStartTime);
     const withTopic = chunks
@@ -621,6 +625,9 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
 
     const spans: CoverageSpan[] = [];
     for (const batch of _.chunk(exact, COVERAGE_READ_CONCURRENCY)) {
+      if (abort?.aborted === true) {
+        return undefined;
+      }
       // Small exact requests, next to the connection that playback streams from
       this.#prefetch?.(
         filterMap(batch, ({ chunk, channelId }) => messageIndexRange(chunk, channelId)),
@@ -628,7 +635,12 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
       );
       await Promise.all(
         batch.map(async ({ chunk, channelId }) => {
-          const times = await reader.readLogTimes(chunk, channelId, FULL_READ_OPTIONS);
+          const times = await reader
+            .readLogTimes(chunk, channelId, { ...FULL_READ_OPTIONS, signal: abort })
+            .catch((error: unknown) => {
+              log.debug("Could not read a message index", error);
+              return undefined;
+            });
           if (times) {
             spans.push(...spansOfTimes(Array.from(times, nanoSecToSec), resolution));
           } else {

@@ -577,10 +577,18 @@ export class MultiIterableSource implements ISerializedIterableSource {
   /** One file after the other, and only where needed: each may have to open its index again */
   public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
     const spans: CoverageSpan[] = [];
+    let hasTopic = false;
     for (const [i, source] of this.#sources.entries()) {
       const init = this.#files?.[i]?.mapInit(this.#inits[i]!) ?? this.#inits[i]!;
       const count = init.topicStats.get(args.topic)?.numMessages;
-      if (count === 0 || !init.topics.some(({ name }) => name === args.topic)) {
+      if (args.abort?.aborted === true) {
+        return undefined;
+      }
+      if (!init.topics.some(({ name }) => name === args.topic)) {
+        continue;
+      }
+      hasTopic = true;
+      if (count === 0) {
         continue;
       }
       const [start, end] = [toSec(init.start), toSec(init.end)];
@@ -594,7 +602,7 @@ export class MultiIterableSource implements ISerializedIterableSource {
       }
       spans.push(...ofSource);
     }
-    return joinSpans(spans, args.resolution);
+    return hasTopic ? joinSpans(spans, args.resolution) : undefined;
   }
 
   public async terminate(): Promise<void> {

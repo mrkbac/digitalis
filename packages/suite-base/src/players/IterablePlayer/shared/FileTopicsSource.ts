@@ -140,9 +140,6 @@ export class FileTopicsSource implements IIterableSource<Uint8Array> {
   }
 
   public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
-    if (this.#hidden.has(args.topic)) {
-      return [];
-    }
     const spans = await this.#source.getTopicCoverage?.(args);
     if (!spans || spans.length === 0 || !this.#pinnedTo) {
       return spans;

@@ -1154,7 +1154,10 @@ function resolveInclusiveTimeRange(
   return { startingAt: startingAt ?? defaultStart, endingAt: endingAt ?? defaultEnd };
 }
 
-/** Where the message index of one channel in a chunk is in the file */
+/**
+ * Where the message index of one channel in a chunk is in the file. Undefined without one, also for
+ * an index rebuilt by a scan: it isn't in the file, and reading it reads the whole chunk.
+ */
 export function messageIndexRange(
   chunk: ChunkIndex,
   channelId: number,
@@ -1171,6 +1174,9 @@ export function messageIndexRange(
     if (other > offset && (next == undefined || other < next)) {
       next = other;
     }
+  }
+  if (first !== chunk.chunkStartOffset + chunk.chunkLength) {
+    return undefined;
   }
   return { offset, length: (next ?? first + chunk.messageIndexLength) - offset };
 }

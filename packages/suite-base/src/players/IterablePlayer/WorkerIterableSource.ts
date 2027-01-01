@@ -85,7 +85,9 @@ class WorkerIterableSourceBase<MessageType> implements IIterableSource<MessageTy
   }
 
   public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
-    return await this.#sourceWorkerRemote?.getTopicCoverage(args);
+    // Not clonable, see getBackfillMessages
+    const { abort, ...rest } = args;
+    return await this.#sourceWorkerRemote?.getTopicCoverage(rest, abort);
   }
 
   public async *messageIterator(

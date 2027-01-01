@@ -150,6 +150,44 @@ describe("getTopicCoverage", () => {
     expect(readLogTimes.mock.calls.length).toBeLessThan(10);
   });
 
+  it("reads nothing where the index was rebuilt, as its chunks would have to be read", async () => {
+    const whole = await record({ chunkSize: 8000, useStatistics: false });
+    // Cut off in the summary or before: the index comes from a scan
+    const file = new File([whole.slice(0, whole.size * 0.9)], "cut.mcap");
+    const source = new McapIterableSource({ type: "file", file });
+    await source.initialize();
+    while (await source.waitForUpdate()) {
+      // Until the whole file is indexed
+    }
+    const read = vi.spyOn(BlobReadable.prototype, "read");
+
+    const spans = await source.getTopicCoverage({ topic: "/camera", resolution: 0.05 });
+
+    expect(spans?.length).toBeGreaterThan(1);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+    await source.terminate();
+  });
+
+  it("stops when cancelled, and doesn't know for topics that the files don't have", async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const files = [await record({ chunkSize: 8000 }), await record({ chunkSize: 8000 })];
+    const source = new MultiIterableSource({ type: "files", files }, McapIterableSource);
+    await source.initialize();
+    const read = vi.spyOn(BlobReadable.prototype, "read");
+    const args = { topic: "/camera", resolution: 0.05 };
+    await expect(
+      source.getTopicCoverage({ ...args, abort: abort.signal }),
+    ).resolves.toBeUndefined();
+    await expect(
+      source.getTopicCoverage({ ...args, topic: "/camera_alias" }),
+    ).resolves.toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+    await source.terminate();
+  });
+
   it("doesn't know for chunks without a list of their topics", async () => {
     const file = await record({ useMessageIndex: false });
     const reader = await McapIndexedReader.Initialize({

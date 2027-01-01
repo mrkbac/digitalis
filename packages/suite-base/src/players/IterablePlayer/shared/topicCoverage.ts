@@ -9,6 +9,7 @@ export type TopicCoverageArgs = {
   topic: string;
   /** Pauses shorter than this many seconds are too short to matter, e.g. to be seen */
   resolution: number;
+  abort?: AbortSignal;
 };
 
 /** Shorter pauses are no gap either: messages often arrive in bursts */

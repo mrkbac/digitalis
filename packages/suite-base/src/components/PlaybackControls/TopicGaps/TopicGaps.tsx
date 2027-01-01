@@ -66,7 +66,7 @@ export function TopicGaps({ topic, findStateRef }: Props): React.JSX.Element {
     const abort = new AbortController();
     const resolution = (end - start) * RESOLUTION;
     void (async () => {
-      const spans = await getTopicCoverage?.({ topic, resolution });
+      const spans = await getTopicCoverage?.({ topic, resolution, abort: abort.signal });
       if (!abort.signal.aborted) {
         setFound(
           spans && {
@@ -77,6 +77,9 @@ export function TopicGaps({ topic, findStateRef }: Props): React.JSX.Element {
         );
       }
     })().catch((error: unknown) => {
+      if (abort.signal.aborted) {
+        return;
+      }
       log.warn(`Could not find when ${topic} has messages`, error);
     });
     return () => {
