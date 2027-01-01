@@ -15,7 +15,7 @@
 //   You may not use this file except in compliance with the License.
 
 import { filterComparisons, isFilterVariable } from "./filterMatches";
-import { isArrayReducer, modifierDocs, STREAM_MODIFIERS } from "./modifiers";
+import { isArrayReducer, STREAM_MODIFIERS } from "./modifiers";
 import { parsePath } from "./parser";
 import {
   MessagePath,
@@ -30,16 +30,19 @@ import {
 } from "./types";
 
 function quoteIfNeeded(name: string, pattern: RegExp): string {
-  return pattern.test(name) ? name : `"${name.replace(/[\\"]/g, (char) => `\\${char}`)}"`;
+  return pattern.test(name) ? name : `\`${name.replaceAll("`", "``")}\``;
 }
 
-/** Wrap topic name in double quotes if it contains special characters. Pattern matches topics in parser.ts */
+/** Wrap a topic name in backticks if it has special characters or would read as a number or word */
 export const quoteTopicNameIfNeeded = (name: string): string =>
-  quoteIfNeeded(name, /^[a-zA-Z0-9_/-]+$/);
+  quoteIfNeeded(
+    name,
+    /^(?!-)(?!(?:true|false|null|and|or|not)$)(?!\d[\d_]*$)(?!0[xob][\da-f_]+$)[a-zA-Z0-9_/-]+$/i,
+  );
 
-/** Wrap field name in double quotes if it contains special characters. Pattern matches `#id` in parser.ts */
+/** Wrap a field name in backticks if it has special characters */
 export const quoteFieldNameIfNeeded = (name: string): string =>
-  quoteIfNeeded(name, /^[a-zA-Z0-9_-]+$/);
+  quoteIfNeeded(name, /^(?!-)[a-zA-Z0-9_-]+$/);
 
 function isStreamModifier(part: MessagePathPart): boolean {
   return part.type === "modifier" && part.args.length === 0 && STREAM_MODIFIERS.includes(part.name);
@@ -79,12 +82,26 @@ export function* expressionNodes(
     case "modified":
       yield* expressionNodes(expression.expression);
       break;
+    case "call":
+      for (const arg of expression.args) {
+        yield* expressionNodes(arg);
+      }
+      break;
+    case "array":
+      for (const item of expression.items) {
+        yield* expressionNodes(item);
+      }
+      break;
     case "path":
     case "literal":
     case "variable":
       break;
   }
 }
+
+/** The parts of a path, or what follows a group */
+const stepsOf = (node: MessagePathExpression): readonly MessagePathPart[] =>
+  node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
 
 /** Each path read by an expression, in reading order */
 export function* expressionPaths(
@@ -99,18 +116,19 @@ export function* expressionPaths(
 
 /** The parts of each path an expression reads and the modifiers of its groups, in reading order */
 export function expressionParts(expression: MessagePathExpression): MessagePathPart[] {
-  return [...expressionNodes(expression)].flatMap((node) =>
-    node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [],
-  );
+  return [...expressionNodes(expression)].flatMap(stepsOf);
 }
 
 /** All parts of `path`, with those inside an expression instead of the expression itself */
 export function flatParts(
-  path: Pick<MessagePath, "messagePath" | "modifiersAfter">,
+  path: Pick<MessagePath, "messagePath" | "modifiersAfter" | "mathAfter">,
 ): MessagePathPart[] {
-  return [...path.messagePath, ...(path.modifiersAfter ?? [])].flatMap((part) =>
-    part.type === "expression" ? expressionParts(part.expression) : [part],
-  );
+  return [
+    ...[...path.messagePath, ...(path.modifiersAfter ?? [])].flatMap((part) =>
+      part.type === "expression" ? expressionParts(part.expression) : [part],
+    ),
+    ...(path.mathAfter ? expressionParts(path.mathAfter) : []),
+  ];
 }
 
 /** Whether `expression` gives true or false */
@@ -140,9 +158,7 @@ function* expressionVariables(expression: MessagePathExpression): Generator<Mess
     if (node.kind === "variable") {
       yield node;
     } else {
-      yield* partVariables(
-        node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [],
-      );
+      yield* partVariables(stepsOf(node));
     }
   }
 }
@@ -178,10 +194,19 @@ export function* partVariables(parts: readonly MessagePathPart[]): Generator<Mes
   }
 }
 
+/** The global variables that `path` reads, in reading order */
+export function* pathVariables(
+  path: Pick<MessagePath, "messagePath" | "modifiersAfter" | "mathAfter">,
+): Generator<MessagePathVariable> {
+  yield* partVariables([...path.messagePath, ...(path.modifiersAfter ?? [])]);
+  if (path.mathAfter) {
+    yield* expressionVariables(path.mathAfter);
+  }
+}
+
 /** Whether `path` reads global variables, which must be filled in before it is evaluated */
-export function hasVariables(path: Pick<MessagePath, "messagePath" | "modifiersAfter">): boolean {
-  const parts = [...path.messagePath, ...(path.modifiersAfter ?? [])];
-  return partVariables(parts).next().done !== true;
+export function hasVariables(path: Parameters<typeof pathVariables>[0]): boolean {
+  return pathVariables(path).next().done !== true;
 }
 
 /**
@@ -250,6 +275,10 @@ export function mapExpression(
       });
     case "modified":
       return fn({ ...expression, expression: mapExpression(expression.expression, fn) });
+    case "call":
+      return fn({ ...expression, args: expression.args.map((arg) => mapExpression(arg, fn)) });
+    case "array":
+      return fn({ ...expression, items: expression.items.map((item) => mapExpression(item, fn)) });
     case "path":
     case "literal":
     case "variable":
@@ -306,9 +335,6 @@ export function expressionProblem(
 ): MessagePathProblem | undefined {
   const paths = [...expressionPaths(expression)];
   const topicName = paths[0]?.topicName;
-  if (topicName == undefined) {
-    return { message: "An expression must read at least one topic" };
-  }
   const text = findUnquotedText(expression);
   if (text) {
     return {
@@ -342,7 +368,7 @@ export function expressionProblem(
   return (
     stream && {
       message:
-        "Time-series modifiers like .@derivative go after the whole expression: (a - b).@derivative",
+        "Only numbers can be combined with a time-series function. For fields, put it after all of them: (a - b).derivative()",
       loc: stream.loc,
     }
   );
@@ -420,12 +446,51 @@ function isPointList([first, second]: readonly MessagePathPart[]): boolean {
   return first?.type === "name" && first.name === "points" && second?.type === "slice";
 }
 
+const STREAM_RESULT: MessagePathExpression = {
+  kind: "path",
+  topicName: "",
+  topicNameRepr: "",
+  messagePath: [],
+};
+
+/**
+ * `/a.x.derivative()` and the math after it of `/a.x.derivative() * 3.6`. The math has one
+ * time-series function and otherwise constants.
+ */
+function splitMathAfter(root: MessagePathExpression): {
+  expression: MessagePathExpression;
+  mathAfter?: MessagePathExpression;
+} {
+  const [stream, ...others] = [...expressionNodes(root)].filter((node) =>
+    stepsOf(node).some(isStreamModifier),
+  );
+  if (!stream || stream === root || others.length > 0) {
+    return { expression: root };
+  }
+  // Its copy in the mapped tree still has the same steps
+  const mathAfter = mapExpression(root, (node) =>
+    stepsOf(node) === stepsOf(stream) ? STREAM_RESULT : node,
+  );
+  return [...expressionPaths(mathAfter)].every((node) => node === STREAM_RESULT)
+    ? { expression: stream, mathAfter }
+    : { expression: root };
+}
+
 /** The message path of `path`, whose time-series modifiers are still among its parts. */
 function parseParts(path: string): MessagePath | undefined {
-  const expression = parsePath(path).result;
-  if (!expression) {
+  const root = parsePath(path).result;
+  if (!root) {
     return undefined;
   }
+  const { expression, mathAfter } = splitMathAfter(root);
+  const result = pathOfExpression(path, expression);
+  return result && mathAfter ? { ...result, mathAfter } : result;
+}
+
+function pathOfExpression(
+  path: string,
+  expression: MessagePathExpression,
+): MessagePath | undefined {
   if (expression.kind === "path") {
     const { topicName, topicNameRepr, topicLoc, messagePath } = expression;
     return { topicName, topicNameRepr, topicLoc, messagePath, modifier: undefined };
@@ -440,7 +505,7 @@ function parseParts(path: string): MessagePath | undefined {
   const repr = text.trim();
   const start = text.length - text.trimStart().length;
   return {
-    topicName: expressionPaths(inner).next().value!.topicName,
+    topicName: expressionPaths(inner).next().value?.topicName ?? "",
     topicNameRepr: "",
     messagePath: [
       {
@@ -512,9 +577,9 @@ function parseUncached(path: string): MessagePath | undefined {
   }
 }
 
-// `-` and `/` are also part of names, but not after a space or a field
+// `-` and `/` are also part of names, but not after a space, a bracket or a field
 const BINARY_OPERATOR =
-  /\*\*|[=!<>]=|[*%+<>]|(?<=[\w)\]] +)(?<!\b(?:and|or|not) +)-(?=\S)|(?<=[)\]]|\.[\w-]*\w)(?:-(?=[/(])|\/(?=[\d/($]))/g;
+  /\*\*|[=!<>]=|[*%+<>]|(?<=[\w)\]] +)(?<!\b(?:and|or|not) +)-(?=\S)|(?<=[)\]])[-/](?=[\w/($])|(?<=\.[\w-]*\w)(?:-(?=[/(])|\/(?=[\d/($]))|(?<=(?:^|[\s(])\d+)\/(?=\w+\()/g;
 const QUOTED = /(["'`])(?:(?!\1)[^\\]|\\.)*(?:\1|$)/g;
 const FILTER_OR_ARGUMENTS =
   /\{(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^}"'])*(?:\}|$)|@\w*\([^)]*(?:\)|$)/g;
@@ -579,43 +644,6 @@ function findForeignOperator(path: string): MessagePathProblem | undefined {
   return undefined;
 }
 
-/** `abs(/a.x)` for `/a.x.@abs`. Reading ends at the bracket. */
-function functionCallProblem(path: string, offset: number): MessagePathProblem | undefined {
-  const name = path[offset] === "(" ? /[a-z_]+$/.exec(path.slice(0, offset))?.[0] : undefined;
-  const docs = name != undefined ? modifierDocs(name) : undefined;
-  if (name == undefined || !docs) {
-    return undefined;
-  }
-  const message = `Write .@${name} after the value, like ${docs.example}`;
-  const start = offset - name.length;
-  const end = closingParenthesis(path, offset);
-  if (end == undefined) {
-    return { message, loc: { start, end: offset } };
-  }
-  const value = path.slice(offset + 1, end).trim();
-  // What touches a path would become part of its name: `-/a.x`, `1//a.x`, `/a.x-2`
-  const isPath =
-    /^$|[\s(]/.test(path.charAt(start - 1)) &&
-    !value.includes("-") &&
-    parsePath(`(${value})`).result?.kind === "path";
-  const space = /[^\s).]/.test(path.charAt(end + 1)) ? " " : "";
-  const fix = `${isPath ? value : `(${value})`}.@${name}${space}`;
-  return { message, loc: { start, end: end + 1 }, fix };
-}
-
-function closingParenthesis(path: string, open: number): number | undefined {
-  const unquoted = path.replace(QUOTED, mask);
-  let depth = 0;
-  for (let i = open; i < unquoted.length; i++) {
-    if (unquoted[i] === "(") {
-      depth++;
-    } else if (unquoted[i] === ")" && --depth === 0) {
-      return i;
-    }
-  }
-  return undefined;
-}
-
 const MAX_FIXES = 20;
 
 /**
@@ -650,12 +678,16 @@ function findSyntaxProblem(path: string): MessagePathProblem | undefined {
     return undefined;
   }
   const { result: expression, offset, unclosed } = parsePath(path);
-  const parts =
-    expression?.kind === "path"
-      ? expression.messagePath
-      : expression?.kind === "modified"
-        ? expression.modifiers
-        : [];
+  const parts = expression ? stepsOf(splitMathAfter(expression).expression) : [];
+  const streams = [...(expression ? expressionNodes(expression) : [])].flatMap(
+    (node) => stepsOf(node).find(isStreamModifier) ?? [],
+  );
+  if (streams.length > 1) {
+    return {
+      message: "Only one time-series function like .derivative() is allowed",
+      loc: streams[1]!.loc,
+    };
+  }
   const inner = expression?.kind === "modified" ? expression.expression : expression;
   const problem = inner && inner.kind !== "path" ? expressionProblem(inner) : undefined;
   if (problem) {
@@ -665,12 +697,11 @@ function findSyntaxProblem(path: string): MessagePathProblem | undefined {
   if (misplaced) {
     return {
       message:
-        "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed (after .@unwrap, one more)",
+        "Only functions of one number may follow a time-series function like .derivative(), and only one is allowed (after .unwrap(), one more)",
       loc: misplaced.loc,
     };
   }
-  const misused =
-    functionCallProblem(path, offset) ?? findForeignOperator(path) ?? findUnspacedOperator(path);
+  const misused = findForeignOperator(path) ?? findUnspacedOperator(path);
   if (misused) {
     return misused;
   }

@@ -8,7 +8,7 @@
 import * as _ from "lodash-es";
 
 import { filterMap } from "@digitalis/den/collection";
-import { MessagePath } from "@digitalis/message-path";
+import { constantPathValues, isConstantPath, MessagePath } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
@@ -28,6 +28,9 @@ import {
 import { CurrentFrameSeriesItem } from "./types";
 import { buildCsvDatasets, buildViewportDatasets, lastMatchingTopic, setSeries } from "./utils";
 
+const chartValues = (items: readonly unknown[]): number[] =>
+  filterMap(items, (item) => (isChartValue(item) ? getChartValue(item) : undefined));
+
 /**
  * CurrentCustomDatasetsBuilder builds datasets from a custom x-axis message path and
  * y-axis message path. It uses only the latest message for each path to build the datasets.
@@ -38,7 +41,7 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
   public readonly topicArgs = new TopicArgIndex();
 
   public getXPath(): Immutable<MessagePath> | undefined {
-    return this.#xParsedPath;
+    return this.#xParsedPath && isConstantPath(this.#xParsedPath) ? undefined : this.#xParsedPath;
   }
 
   #xValues: number[] = [];
@@ -69,19 +72,7 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
         const items = simpleGetMessagePathDataItems(msgEvent, this.#xParsedPath, this.topicArgs);
 
         datasetsChanged ||= items.length > 0;
-        this.#xValues = [];
-        for (const item of items) {
-          if (!isChartValue(item)) {
-            continue;
-          }
-
-          const chartValue = getChartValue(item);
-          if (chartValue == undefined) {
-            continue;
-          }
-
-          this.#xValues.push(chartValue);
-        }
+        this.#xValues = chartValues(items);
       }
     }
 
@@ -95,6 +86,11 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
       // The data is replaced, also when no values resolve
       datasetsChanged = true;
 
+      // One constant is the x of every value
+      const xValues =
+        isConstantPath(this.#xParsedPath) && this.#xValues.length === 1
+          ? items.map(() => this.#xValues[0]!)
+          : this.#xValues;
       const pathItems = filterMap(items, (item, idx) => {
         const datum = resolveChartDatum(item);
         if (!datum) {
@@ -102,14 +98,14 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
         }
 
         return {
-          x: this.#xValues[idx] ?? NaN,
+          x: xValues[idx] ?? NaN,
           y: datum.y,
           receiveTime: msgEvent.receiveTime,
           value: datum.value,
         };
       });
 
-      if (pathItems.length === this.#xValues.length) {
+      if (pathItems.length === xValues.length) {
         this.#pathsWithMismatchedDataLengths.delete(series.messagePath);
       } else {
         this.#pathsWithMismatchedDataLengths.add(series.messagePath);
@@ -131,6 +127,9 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
 
     // When the x-path changes we clear any existing data from the datasets
     this.#xParsedPath = path;
+    if (path && isConstantPath(path)) {
+      this.#xValues = chartValues(constantPathValues(path));
+    }
     for (const series of this.#seriesByKey.values()) {
       series.dataset.data = [];
     }

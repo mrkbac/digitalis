@@ -60,6 +60,10 @@ vi.mock(
   }),
 );
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange");
+vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useConstantItems", () => {
+  const constantItems = {};
+  return { hasTopic: () => true, useConstantItems: () => constantItems };
+});
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateStepMoments", () => ({
   useStateStepMoments: () => {},
 }));

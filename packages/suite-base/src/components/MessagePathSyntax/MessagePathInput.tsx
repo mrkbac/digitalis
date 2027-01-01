@@ -20,7 +20,8 @@ import React, { useCallback, useMemo } from "react";
 import { filterMap } from "@digitalis/den/collection";
 import {
   expressionPaths,
-  partVariables,
+  expressionPathStructure,
+  pathVariables,
   quoteTopicNameIfNeeded,
   parseMessagePath,
   FLOAT64_STRUCTURE,
@@ -77,18 +78,15 @@ import {
 } from "./messagePathsForDatatype";
 import { partProblemText } from "./partProblemText";
 import { enumNameProblem } from "./resolveEnumNames";
+import { stringifyMessagePathPart } from "./stringifyRosPath";
 import { usePointFields, withPointFields } from "./usePointFields";
 
 export function getFirstInvalidVariableFromRosPath(
   rosPath: MessagePath,
   globalVariables: GlobalVariables,
 ): { variableName: string; loc: number } | undefined {
-  const { messagePath } = rosPath;
   const globalVars = Object.keys(globalVariables);
-  for (const { variableName, startLoc } of partVariables([
-    ...messagePath,
-    ...(rosPath.modifiersAfter ?? []),
-  ])) {
+  for (const { variableName, startLoc } of pathVariables(rosPath)) {
     if (!globalVars.includes(variableName)) {
       return { variableName, loc: startLoc };
     }
@@ -188,27 +186,35 @@ function unsupportedModifierProblem(
 ): MessagePathProblem | undefined {
   const modifier = path.messagePath.find((part) => part.type === "modifier");
   if (!options.supportsMathModifiers && modifier) {
-    return { message: "Modifiers like .@abs are not supported here", loc: modifier.loc };
+    return { message: "Functions like .abs() are not supported here", loc: modifier.loc };
   }
   if (path.modifier == undefined) {
     return undefined;
   }
   const loc = path.modifierLoc;
   if (!STREAM_MODIFIERS.includes(path.modifier)) {
-    return { message: `Unknown time-series modifier .@${path.modifier}`, loc };
+    return { message: `Unknown time-series function .${path.modifier}()`, loc };
   }
   if (!options.supportsStreamModifiers) {
-    const message = `Time-series modifiers like .@${path.modifier} are not supported here`;
+    const message = `Time-series functions like .${path.modifier}() are not supported here`;
     return { message, loc };
   }
   const invalidAfter = getInvalidModifierAfter(path);
-  return (
-    invalidAfter && {
-      message: `.@${invalidAfter.repr} is unknown or does not fit a number`,
+  if (invalidAfter) {
+    return {
+      message: partProblemText(invalidAfter, FLOAT64_STRUCTURE),
       loc: invalidAfter.loc,
       fix: modifierFix(invalidAfter, FLOAT64_STRUCTURE, { streamModifiers: false }),
-    }
-  );
+    };
+  }
+  const { mathAfter } = path;
+  const math =
+    mathAfter &&
+    expressionPathStructure(
+      { messagePath: [{ type: "expression", expression: mathAfter, repr: "" }] },
+      () => false,
+    );
+  return math && "problem" in math ? math.problem : undefined;
 }
 
 /** Why the fields of a path do not fit the topic's schema or the accepted types. */
@@ -251,53 +257,70 @@ function fieldProblem(
   return { message, ...problem, fix: isMisfit ? fix : undefined };
 }
 
-/** Suggest modifier names for an unfinished modifier at the end of the path, e.g. `/topic.x.@ro`. */
+/**
+ * Suggest functions for an unfinished one at the end of the path, e.g. `/topic.x.ro`, or
+ * `/topic.x.@ro` as they were written before. Picked ones have no `@`.
+ */
 export function getModifierNameAutocomplete(
   path: string,
-  rosPath: MessagePath,
-  traversal: StructureTraversalResult | undefined,
+  structure: MessagePathStructureItem | undefined,
   {
     supportsStreamModifiers,
     frames = [],
   }: {
     supportsStreamModifiers: boolean;
-    /** The frames to offer for `.@in` */
+    /** The frames to offer for `.in` */
     frames?: readonly string[];
   },
 ): AutocompleteState | undefined {
-  if (rosPath.modifier != undefined) {
-    // Only scalar modifiers may follow a time-series modifier, e.g. `/topic.x.@derivative.@ab`,
-    // except for one more after `.@unwrap`
-    const lastAfter = rosPath.modifiersAfter?.at(-1);
-    if (lastAfter == undefined || getInvalidModifierAfter(rosPath) !== lastAfter) {
-      return undefined;
-    }
-    const start = path.lastIndexOf(".@") + 2;
+  const typed = /\.@?([\w-]*)(?:\([^()]*\))?$/.exec(path);
+  if (!typed) {
+    return undefined;
+  }
+  const start = typed.index + 1;
+  const autocompleteRange = { start, end: path.length };
+  const autocompleteFilterText = typed[1]!;
+  const before = parseMessagePath(path.slice(0, typed.index));
+  if (!before || before.mathAfter) {
+    return undefined;
+  }
+  if (before.modifier != undefined) {
+    // Only functions of one number may follow a time-series function, e.g.
+    // `/topic.x.derivative().ab`, except for one more after `.unwrap()`
     return {
       autocompleteItems: modifierSuggestions(FLOAT64_STRUCTURE, {
         streamModifiers:
           supportsStreamModifiers &&
-          rosPath.modifier === "unwrap" &&
-          rosPath.modifiersAfter?.length === 1,
-      }).filter((name) => name !== "unwrap"),
-      autocompleteFilterText: path.slice(start),
-      autocompleteRange: { start, end: path.length },
+          before.modifier === "unwrap" &&
+          before.modifiersAfter == undefined,
+      }).filter((name) => name !== "unwrap()"),
+      autocompleteFilterText,
+      autocompleteRange,
     };
   }
-  const last = rosPath.messagePath.at(-1);
-  if (last?.type !== "modifier" || traversal?.valid !== false || traversal.msgPathPart !== last) {
+  const { valid, structureItem } = traverseStructure(structure, before.messagePath);
+  // A message has fields too, which are suggested with its functions
+  const isOldSpelling = typed[0].startsWith(".@");
+  if (!valid || !structureItem || (!isOldSpelling && structureItem.structureType !== "primitive")) {
     return undefined;
   }
-  const start = path.lastIndexOf(".@") + 2;
   return {
-    autocompleteItems: modifierSuggestions(traversal.structureItem, {
-      streamModifiers: supportsStreamModifiers,
-    }).flatMap((name) =>
-      name.startsWith(`${IN_FRAME}(`) ? frames.map((frame) => `${IN_FRAME}("${frame}")`) : [name],
-    ),
-    autocompleteFilterText: path.slice(start),
-    autocompleteRange: { start, end: path.length },
+    autocompleteItems: functionSuggestions(structureItem, { supportsStreamModifiers, frames }),
+    autocompleteFilterText,
+    autocompleteRange,
   };
+}
+
+function functionSuggestions(
+  item: MessagePathStructureItem | undefined,
+  {
+    supportsStreamModifiers,
+    frames,
+  }: { supportsStreamModifiers: boolean; frames: readonly string[] },
+): string[] {
+  return modifierSuggestions(item, { streamModifiers: supportsStreamModifiers }).flatMap((name) =>
+    name.startsWith(`${IN_FRAME}(`) ? frames.map((frame) => `${IN_FRAME}("${frame}")`) : [name],
+  );
 }
 
 /** Suggest fields of a modifier result that is a message, e.g. `/topic.orientation.@rpy.yaw`. */
@@ -318,7 +341,7 @@ export function getModifierResultFieldAutocomplete(
     return undefined;
   }
   const result = traverseStructure(structure, parts.slice(0, modifierIndex + 1));
-  const modifierText = `.@${modifier.repr}`;
+  const modifierText = stringifyMessagePathPart(modifier);
   const modifierStart = path.lastIndexOf(modifierText);
   if (!result.valid || result.structureItem?.structureType !== "message" || modifierStart < 0) {
     return undefined;
@@ -334,12 +357,26 @@ export function getModifierResultFieldAutocomplete(
   };
 }
 
-/** Suggest the function being typed in a filter, e.g. `{x.@a}` */
+/** Suggest the function being typed in a filter, e.g. `{x.a}`, or `{x.@a}` as it was before */
 function filterFunctionAutocomplete(
-  { path, modifiers }: MessagePathFilter,
+  { path, modifiers, nameLoc }: MessagePathFilter,
   item: MessagePathStructureItem,
 ): AutocompleteState | undefined {
   const last = modifiers?.at(-1);
+  const field = path
+    .slice(0, -1)
+    .map((name): MessagePathPart => ({ type: "name", name, repr: name }));
+  const owner = traverseStructure(item, field).structureItem;
+  if (!last && field.length > 0 && owner?.structureType === "primitive") {
+    const name = path.at(-1)!;
+    const start = nameLoc + path.slice(0, -1).join(".").length + 1;
+    return {
+      autocompleteItems: modifierSuggestions(owner, { streamModifiers: false }),
+      autocompleteFilterText: name,
+      autocompleteRange: { start, end: start + name.length },
+      isModifierNames: true,
+    };
+  }
   if (!last?.loc) {
     return undefined;
   }
@@ -348,12 +385,13 @@ function filterFunctionAutocomplete(
     ...(modifiers ?? []).slice(0, -1),
   ];
   const end = last.loc.end;
-  // After the `@` of `{@name}` or `{x.@name}`; `repr` can be shorter than what was typed
-  const start = last.loc.start + (before.length === 0 ? 1 : 2);
+  // From the `@` of `{@name}` or `{x.@name}`; `repr` can be shorter than what was typed
+  const isFirst = before.length === 0;
+  const start = last.loc.start + (isFirst ? 0 : 1);
   return {
     autocompleteItems: modifierSuggestions(traverseStructure(item, before).structureItem, {
       streamModifiers: false,
-    }),
+    }).map((name) => (isFirst ? `.${name}` : name)),
     autocompleteFilterText: last.repr,
     autocompleteRange: { start, end },
     isModifierNames: true,
@@ -493,11 +531,11 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         keepGoingAfterTopicName ||
         value.includes("{") ||
         path.includes("{") ||
-        value.includes("(")
+        /\([^()]/.test(value)
       ) {
         const end = autocompleteRange.start + value.length;
         // The example argument of a function, like in `mul(1)`, is there to be typed over
-        const argument = /^\w+\((.+)\)$/.exec(value)?.[1];
+        const argument = /^\.?\w+\((.+)\)$/.exec(value)?.[1];
         const [selectionStart, selectionEnd] =
           argument != undefined ? [end - 1 - argument.length, end - 1] : [end, end];
         // After React commits the new value, which would otherwise reset the cursor
@@ -629,6 +667,14 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   }, [structureItemsByPath, topicNamesAutocompleteItems, validTopics]);
 
   const groupModifier = useMemo(() => groupModifierStart(path), [path]);
+  // `/t.x.derivative().ab` can't be read before it is complete
+  const functionAfterStream = useMemo(
+    () =>
+      rosPath
+        ? undefined
+        : getModifierNameAutocomplete(operandPath, undefined, { supportsStreamModifiers }),
+    [rosPath, operandPath, supportsStreamModifiers],
+  );
 
   const autocompleteType = useMemo(() => {
     if (groupModifier && (!isExpression || expressionIssue != undefined)) {
@@ -638,7 +684,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       return invalidGlobalVariablesVariable ? "globalVariables" : undefined;
     }
     if (!rosPath) {
-      return "topicName";
+      return functionAfterStream ? "messagePath" : "topicName";
     } else if (!topic) {
       return "topicName";
     } else if (
@@ -656,6 +702,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     return undefined;
   }, [
     groupModifier,
+    functionAfterStream,
     isExpression,
     expressionIssue,
     invalidGlobalVariablesVariable,
@@ -689,10 +736,12 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         autocompleteItems: modifierSuggestions(FLOAT64_STRUCTURE, {
           streamModifiers: supportsStreamModifiers && groupModifier.isWhole,
         }),
-        autocompleteFilterText: operandPath.slice(start),
+        autocompleteFilterText: operandPath.slice(start).replace(/^@/, ""),
         autocompleteRange: { start, end: Infinity },
         isModifierNames: true,
       };
+    } else if (autocompleteType === "messagePath" && functionAfterStream) {
+      return { ...functionAfterStream, isModifierNames: true };
     } else if (autocompleteType === "messagePath" && topic && rosPath) {
       if (
         structureTraversalResult &&
@@ -737,15 +786,13 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       }
 
       const structure = topic.schemaName != undefined ? structures[topic.schemaName] : undefined;
-      const modifierNames = getModifierNameAutocomplete(
-        operandPath,
-        rosPath,
-        structureTraversalResult,
-        {
-          supportsStreamModifiers,
-          frames: !hasFrame(structure) ? [] : knownFrames.length > 0 ? knownFrames : ["map"],
-        },
-      );
+      const functionOptions = {
+        supportsStreamModifiers,
+        frames: !hasFrame(structure) ? [] : knownFrames.length > 0 ? knownFrames : ["map"],
+      };
+      const modifierNames = supportsMathModifiers
+        ? getModifierNameAutocomplete(operandPath, structure, functionOptions)
+        : undefined;
       if (modifierNames) {
         return { ...modifierNames, isModifierNames: true };
       }
@@ -766,24 +813,33 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         const initialFilterLength =
           rosPath.messagePath[0]?.type === "filter" ? rosPath.messagePath[0].repr.length + 2 : 0;
 
-        return {
-          autocompleteItems:
-            structure == undefined
-              ? []
-              : filterMap(
-                  messagePathsForStructure(structure, {
-                    validTypes,
-                    noMultiSlices: operandNoMultiSlices,
-                    messagePath: rosPath.messagePath,
-                  }),
-                  // The message itself has path "", which is not a completion
-                  (item) => (item.path === "" ? undefined : item.path),
-                ),
+        const start = rosPath.topicNameRepr.length + initialFilterLength;
+        const fields =
+          structure == undefined
+            ? []
+            : filterMap(
+                messagePathsForStructure(structure, {
+                  validTypes,
+                  noMultiSlices: operandNoMultiSlices,
+                  messagePath: rosPath.messagePath,
+                }),
+                // The message itself has path "", which is not a completion
+                (item) => (item.path === "" ? undefined : item.path),
+              );
+        // What can be done with the message or array itself
+        const last = rosPath.messagePath.at(-1);
+        const owner =
+          supportsMathModifiers && last?.type === "name" && last.loc
+            ? traverseStructure(structure, rosPath.messagePath.slice(0, -1)).structureItem
+            : undefined;
+        const prefix = operandPath.slice(start, last?.loc?.start).replace(/\.$/, "");
+        const functions = owner
+          ? functionSuggestions(owner, functionOptions).map((name) => `${prefix}.${name}`)
+          : [];
 
-          autocompleteRange: {
-            start: rosPath.topicNameRepr.length + initialFilterLength,
-            end: Infinity,
-          },
+        return {
+          autocompleteItems: [...fields, ...functions],
+          autocompleteRange: { start, end: Infinity },
           // Filter out filters (hah!) in a pretty crude way, so autocomplete still works
           // when already having specified a filter and you want to see what other object
           // names you can complete it with. Kind of an edge case, and this doesn't work
@@ -819,6 +875,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     disableAutocomplete,
     autocompleteType,
     groupModifier,
+    functionAfterStream,
     topic,
     rosPath,
     invalidGlobalVariablesVariable,
@@ -831,6 +888,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     validTypes,
     operandNoMultiSlices,
     globalVariables,
+    supportsMathModifiers,
     supportsStreamModifiers,
     knownFrames,
   ]);

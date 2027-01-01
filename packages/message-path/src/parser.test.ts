@@ -52,7 +52,8 @@ describe("parsePath", () => {
       left: { topicName: "not_set" },
       right: { topicName: "nullable/or" },
     });
-    expect(parsePath("or/x - 1").result).toBeUndefined();
+    expect(parsePath("or/x - 1").result).toMatchObject({ left: { topicName: "or/x" } });
+    expect(parsePath("or - 1").result).toBeUndefined();
   });
 
   it("does not throw on input nested too deeply for the call stack", () => {

@@ -22,6 +22,12 @@ describe("lastOperandStart", () => {
     ["(/a.x - /a.y) * (/b.", 17],
     ["/a.x * 2 - /a.q.@mul(2, /b.", 11],
     ['/a.s == "x y', 8],
+    ["abs(/a.", 4],
+    ["hypot(/a.x, /a.", 12],
+    ["2 * atan2(/a.y, abs(/a.", 20],
+    ["[/a.x, /a.", 7],
+    ["/a.x[0", 0],
+    ["/a.x.sub(1, 2", 0],
   ])("finds the operand in %s at %d", (path, start) => {
     expect(lastOperandStart(path)).toBe(start);
   });
@@ -35,6 +41,8 @@ describe("firstOperandTopic", () => {
     ["`my topic`.x * 2 - /b.", "my topic"],
     ['"/my topic".x - /b.', "/my topic"],
     ["- /b.", undefined],
+    ["abs(/b.", undefined],
+    ["hypot(/a.x, /b.", "/a"],
     ["(/a.x - /a.y) * (/b.", "/a"],
   ])("finds the first topic of %s", (path, topic) => {
     expect(firstOperandTopic(path)).toBe(topic);
@@ -43,10 +51,12 @@ describe("firstOperandTopic", () => {
 
 describe("groupModifierStart", () => {
   it.each([
-    ["(/a.x - /b.x).@", { start: 15, isWhole: true }],
-    ["(/a.x - /b.x).@abs.@ro", { start: 20, isWhole: true }],
-    ["((/a.x + 1).@mul(2).@ab", { start: 21, isWhole: false }],
-    ["2 * (/a.x - /b.x).@a", { start: 19, isWhole: false }],
+    ["(/a.x - /b.x).@", { start: 14, isWhole: true }],
+    ["(/a.x - /b.x).@abs.@ro", { start: 19, isWhole: true }],
+    ["((/a.x + 1).@mul(2).@ab", { start: 20, isWhole: false }],
+    ["2 * (/a.x - /b.x).@a", { start: 18, isWhole: false }],
+    ["(/a.x - /b.x).abs().ro", { start: 20, isWhole: true }],
+    ["hypot(/a.x, /a.y).", { start: 18, isWhole: true }],
     ["/a.x.@mul(2).@a", undefined],
     ["(/a.x - /b.x)", undefined],
     ["(/a.x - /b.x).@abs + /a.@a", undefined],
@@ -128,6 +138,19 @@ describe("checkExpressionPath", () => {
     ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],
     ["/a.x - /b.list", "/b.list: pick one element of another topic's array, like /b.list[0]"],
     ["/a.x - /b.list[0]", undefined],
+    ["norm(/a.inner)", ".norm() is unknown or does not fit a message"],
+    ["abs(/a.s)", ".abs() is unknown or does not fit text"],
+    ["upper(/a.s)", undefined],
+    ["length(/a.list)", undefined],
+    [
+      "sum(/a.list[:])",
+      ".sum() is unknown or does not fit a number. For all values at once, write array(…).sum()",
+    ],
+    ["sum(array(/a.list[:]))", undefined],
+    ["hypot(/a.x, /a.list[:])", undefined],
+    ["hypot(/a.x)", "hypot() is unknown or does not fit what it is given"],
+    ["max(/a.x, /b.x)", undefined],
+    ["foo(/a.x)", ".foo() is unknown or does not fit a number"],
     ["(/a.x - /a.x).@abs", undefined],
     ["(/a.list[:] * 2).@max", undefined],
     ["(/a.x - /a.x).@ab", ".@ab is unknown or does not fit a number"],

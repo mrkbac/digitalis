@@ -7,7 +7,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
-import { parseMessagePath, MessagePath, MessagePathStructureItem } from "@digitalis/message-path";
+import {
+  isConstantPath,
+  parseMessagePath,
+  MessagePath,
+  MessagePathStructureItem,
+} from "@digitalis/message-path";
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import {
   messagePathStructures,
@@ -91,6 +96,8 @@ export function useSharedRawMessagesLogic({
     [topicRosPath, topics],
   );
 
+  const isConstant = topicRosPath != undefined && isConstantPath(topicRosPath);
+
   const structures = useMemo(() => messagePathStructures(datatypes), [datatypes]);
 
   const rootStructureItem: MessagePathStructureItem | undefined = useMemo(() => {
@@ -103,7 +110,7 @@ export function useSharedRawMessagesLogic({
   const [expansion, setExpansion] = useState(config.expansion);
 
   const samplingRequest = LATEST_PER_RENDER_TICK_SAMPLING;
-  const matchedMessages = useMessageDataItem(topic ? topicPath : "", {
+  const matchedMessages = useMessageDataItem(topic || isConstant ? topicPath : "", {
     historySize: 2,
     samplingRequest,
   });

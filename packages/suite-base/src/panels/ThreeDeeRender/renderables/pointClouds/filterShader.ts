@@ -17,6 +17,7 @@ import {
 import type * as THREE from "three/webgpu";
 
 import {
+  callAsPath,
   comparisonInFrame,
   expressionNodes,
   fieldComparison,
@@ -562,6 +563,8 @@ function constantOf(node: MessagePathExpression): number | undefined {
     case "path":
     case "binary":
     case "variable":
+    case "call":
+    case "array":
       return undefined;
   }
 }
@@ -616,7 +619,10 @@ function expressionNumberCode(
       return operator && combinedCode(writer, node.left, node.right, node.op, operator);
     }
     case "modified": {
-      const { modifiers } = node;
+      const modifiers = onlyModifiers(node.modifiers);
+      if (!modifiers) {
+        return undefined;
+      }
       // Numbers of the whole scan, and jumps at numbers that are slightly off, are for the CPU
       if (modifiers.some((modifier) => isReducer(modifier) || JUMPS.has(modifier.name))) {
         return undefined;
@@ -639,8 +645,13 @@ function expressionNumberCode(
           }
         : undefined;
     }
+    case "call": {
+      const path = callAsPath(node);
+      return path && expressionNumberCode(writer, path);
+    }
     case "literal":
     case "variable":
+    case "array":
       return undefined;
   }
 }

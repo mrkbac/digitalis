@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { parseConstantPath } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { TimestampMethod } from "@digitalis/suite-base/util/time";
@@ -97,14 +98,14 @@ export type PlotXAxisVal =
   | "currentCustom";
 
 /**
- * A "reference line" plot path is a numeric value. It creates a horizontal line on the plot at the
- * specified value.
+ * A "reference line" plot path is a value that reads no topic, like `1.5` or `$limit * 2`. It
+ * creates a horizontal line on the plot at the specified value.
  * @returns true if the series config is a reference line
  */
 export function isReferenceLinePlotPathType(path: Immutable<PlotPath>): boolean {
   // The whole value: `2 * /a.x` is an expression, not a line at 2
   const value = path.value.trim();
-  return value !== "" && !Number.isNaN(Number(value));
+  return value !== "" && (!Number.isNaN(Number(value)) || parseConstantPath(value) != undefined);
 }
 
 /** Id of the secondary axis this app creates; imported layouts may use others. */

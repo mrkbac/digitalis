@@ -189,7 +189,7 @@ describe("signals template", () => {
   it("quotes topic names that need it", () => {
     const { panels } = build("signals", [{ ...ODOM, name: "/odom 2" }], DATATYPES);
     expect(panels[0]?.config.paths).toContainEqual(
-      expect.objectContaining({ value: '"/odom 2".speed' }),
+      expect.objectContaining({ value: "`/odom 2`.speed" }),
     );
   });
 

@@ -64,6 +64,9 @@ describe("conditionMatches", () => {
     expect(matches("!= ERROR", "OK")).toBe(true);
     expect(matches("== true", true)).toBe(true);
     expect(matches("== false", true)).toBe(false);
+    expect(matches("== 3", "3")).toBe(true);
+    expect(matches("!= 3", "off")).toBe(true);
+    expect(matches('> "2"', 10)).toBe(true);
   });
 
   it("matches string literals against the enum constant name", () => {

@@ -40,6 +40,12 @@ describe("MessagePathName", () => {
     expect(coloredSegments(container)).toEqual(["camera", "front left"]);
   });
 
+  it("colors a topic inside backticks", () => {
+    const { container } = renderPath({ path: "`/camera/front left`.data" });
+    expect(container.textContent).toBe("`/camera/front left`.data");
+    expect(coloredSegments(container)).toEqual(["camera", "front left"]);
+  });
+
   it("colors an escaped quoted topic like the topic itself", () => {
     // Given: the topic /a"b/c, spelled "/a\"b/c" in a message path
     const colors = (container: HTMLElement) =>

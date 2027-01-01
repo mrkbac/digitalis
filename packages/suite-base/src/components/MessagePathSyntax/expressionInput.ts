@@ -3,6 +3,7 @@
 
 import {
   FLOAT64_STRUCTURE,
+  flatParts,
   isNumericStructure,
   isTopicArg,
   parseMessagePath,
@@ -42,22 +43,26 @@ export function lastOperandStart(path: string): number {
  * `(/a.x - /b.`; undefined if the last operand is the first one.
  */
 export function firstOperandTopic(path: string): string | undefined {
-  const { start, groups } = scanOperands(path);
+  const { start, closing } = scanOperands(path);
   if (start === 0) {
     return undefined;
   }
   // Complete the expression with a number for the operand being typed
-  return parseMessagePath(`${path.slice(0, start)}0${")".repeat(groups)}`)?.topicName;
+  const topicName = parseMessagePath(`${path.slice(0, start)}0${closing}`)?.topicName;
+  return topicName === "" ? undefined : topicName;
 }
 
 /**
- * Offset of the modifier name being typed after a group, e.g. 16 in `(/a.x - /b.x).@a`, and whether
- * the group is the whole expression, so that a time-series modifier may follow.
+ * Offset after the `.` of the function being typed after a group or call, e.g. 14 in
+ * `(/a.x - /b.x).a` and in `(/a.x - /b.x).@a`, and whether the group is the whole expression, so that a time-series modifier may follow.
  */
 export function groupModifierStart(path: string): { start: number; isWhole: boolean } | undefined {
   const { closed } = scanOperands(path);
   const typed =
-    closed && /^(?:\.@[\w-]+(?:\([^()]*\))?)*\.@(?=[\w-]*$)/.exec(path.slice(closed.end))?.[0];
+    closed &&
+    /^(?:\.@[\w-]+(?:\([^()]*\))?|\.[\w-]+\([^()]*\))*\.(?=@?[\w-]*$)/.exec(
+      path.slice(closed.end),
+    )?.[0];
   return typed != undefined
     ? { start: closed!.end + typed.length, isWhole: path.slice(0, closed!.start).trim() === "" }
     : undefined;
@@ -65,15 +70,17 @@ export function groupModifierStart(path: string): { start: number; isWhole: bool
 
 function scanOperands(path: string): {
   start: number;
-  groups: number;
-  /** The group closed last */
+  /** What closes the open groups, calls and lists, innermost first */
+  closing: string;
+  /** The group or call closed last */
   closed?: SourceRange;
 } {
   let start = 0;
-  const groups: number[] = []; // where the open grouping parentheses are
+  // Where open groups `(`, calls like `hypot(` and lists `[` start, and what closes them
+  const groups: { start: number; close: ")" | "]" }[] = [];
   let closed: SourceRange | undefined;
   let quote: string | undefined;
-  let nesting = 0; // brackets, braces and modifier arguments
+  let nesting = 0; // indexes, braces and modifier arguments
   for (let i = 0; i < path.length; i++) {
     const char = path[i]!;
     if (quote != undefined) {
@@ -84,29 +91,34 @@ function scanOperands(path: string): {
       }
     } else if (char === '"' || char === "'" || char === "`") {
       quote = char;
-    } else if (char === "[" || char === "{") {
+    } else if (char === "{") {
       nesting++;
-    } else if (char === "]" || char === "}") {
+    } else if (char === "}") {
       nesting = Math.max(0, nesting - 1);
-    } else if (char === "(") {
-      // A modifier's arguments follow a name: `.@mul(`; grouping follows a space or `(`
-      if (nesting > 0 || /[\w@]/.test(path[i - 1] ?? " ")) {
+    } else if (char === "(" || char === "[") {
+      // A call starts an operand: `hypot(`. Modifier arguments and indexes follow one: `.mul(`, `x[`
+      const name = char === "(" ? /^[a-zA-Z_]\w*$/.exec(path.slice(start, i))?.[0] : undefined;
+      if (nesting > 0 || (start !== i && name == undefined)) {
         nesting++;
       } else {
+        groups.push({ start, close: char === "(" ? ")" : "]" });
         start = i + 1;
-        groups.push(i);
       }
-    } else if (char === ")") {
+    } else if (char === ")" || char === "]") {
       if (nesting > 0) {
         nesting--;
       } else {
-        closed = { start: groups.pop() ?? 0, end: i + 1 };
+        closed = { start: groups.pop()?.start ?? 0, end: i + 1 };
       }
-    } else if (char === " " && nesting === 0) {
+    } else if ((char === " " || char === ",") && nesting === 0) {
       start = i + 1;
     }
   }
-  return { start, groups: groups.length, closed };
+  const closing = groups
+    .map(({ close }) => close)
+    .reverse()
+    .join("");
+  return { start, closing, closed };
 }
 
 /**
@@ -164,18 +176,11 @@ export function certainProblem(
 /** An unknown field of another topic in a modifier, like `/b.y` in `/a.x.@add(/b.y)`. */
 export function modifierArgProblem(
   text: string,
-  { messagePath, modifiersAfter = [] }: MessagePath,
+  path: MessagePath,
   topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItem>,
 ): MessagePathProblem | undefined {
-  const parts = messagePath.flatMap((part) =>
-    part.type !== "expression"
-      ? [part]
-      : [...expressionNodes(part.expression)].flatMap((node) =>
-          node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [],
-        ),
-  );
-  for (const part of [...parts, ...modifiersAfter]) {
+  for (const part of flatParts(path)) {
     if (part.type !== "modifier" || !part.loc) {
       continue;
     }
@@ -248,17 +253,19 @@ export function checkExpressionPath(
   if (part?.type !== "expression") {
     return undefined;
   }
-  // `(/a.items[:]{x>1}).@length` counts elements, whatever they are
-  const counted = new Set<MessagePathExpression>();
-  const after = path.messagePath[1];
-  if (after?.type === "modifier" && after.name === "length") {
-    counted.add(part.expression);
+  // Functions can take messages: `array(/a.items[:]{x>1}).length()`, `rpy(/a.orientation).yaw`
+  const taken = new Set<MessagePathExpression>();
+  if (path.messagePath.length > 1) {
+    taken.add(part.expression);
   }
   for (const node of expressionNodes(part.expression)) {
-    if (node.kind === "modified" && node.modifiers[0]?.name === "length") {
-      counted.add(node.expression);
+    if (node.kind === "call") {
+      node.args.forEach((arg) => taken.add(arg));
+    } else if (node.kind === "modified" && (node.modifiers.length > 0 || taken.has(node))) {
+      taken.add(node.expression);
     }
   }
+  const elements = new Map<MessagePathExpression, MessagePathStructureItem>();
   const arrays = new Set<MessagePathExpression>();
   const maybeArrays = new Set<MessagePathExpression>();
   // Kept until the end, so an error in another operand is reported first
@@ -296,11 +303,12 @@ export function checkExpressionPath(
       };
     }
     const element = structureItem.structureType === "array" ? structureItem.next : structureItem;
-    if (element.structureType !== "primitive" && !counted.has(operand)) {
+    if (element.structureType !== "primitive" && !taken.has(operand)) {
       return {
         problem: { message: `${name} is not a number, string or boolean; pick a field`, loc },
       };
     }
+    elements.set(operand, element);
     if (operand.topicName !== path.topicName) {
       // Other topics are paired by one numeric value (int64 becomes a float)
       if (!isNumericStructure(element)) {
@@ -323,7 +331,8 @@ export function checkExpressionPath(
       arrays.add(operand);
     }
   }
-  const result = expressionPathStructure(path, (operand) => arrays.has(operand));
+  const elementOf = (operand: MessagePathExpression) => elements.get(operand);
+  const result = expressionPathStructure(path, (operand) => arrays.has(operand), elementOf);
   if ("structure" in result) {
     return { ...result, unchecked };
   }
@@ -331,6 +340,7 @@ export function checkExpressionPath(
   const ofArray = expressionPathStructure(
     path,
     (operand) => arrays.has(operand) || maybeArrays.has(operand),
+    elementOf,
   );
   if ("structure" in ofArray) {
     return { ...ofArray, unchecked };

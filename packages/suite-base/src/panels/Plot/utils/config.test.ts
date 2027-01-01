@@ -14,11 +14,14 @@ import {
 } from "./config";
 
 describe("isReferenceLinePlotPathType", () => {
-  it.each(["0", "1.2", "1e6"])("returns true for '%s'", (value) => {
-    expect(
-      isReferenceLinePlotPathType({ value, enabled: true, timestampMethod: "receiveTime" }),
-    ).toBe(true);
-  });
+  it.each(["0", "1.2", "1e6", "0xFF", "1_000", "2 * 4", "$limit * 2", "norm([3, 4])"])(
+    "returns true for '%s'",
+    (value) => {
+      expect(
+        isReferenceLinePlotPathType({ value, enabled: true, timestampMethod: "receiveTime" }),
+      ).toBe(true);
+    },
+  );
 
   it.each([
     "",

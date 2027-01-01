@@ -514,7 +514,7 @@ describe("expressions in filters of other arrays", () => {
     expect(shown("values.@max - a<0")).toEqual([3]);
   });
 
-  it("are as forgiving as filters without math", () => {
+  it("treat missing values and types like filters without math", () => {
     const list = [
       { a: 1, ok: true, name: "in", text: "2", values: [] },
       { a: 2, ok: false, name: "", text: "5", values: [9] },
@@ -524,13 +524,18 @@ describe("expressions in filters of other arrays", () => {
     for (const name of ["points", "items"]) {
       expect(shown(name, "values.@max>1 or a==1")).toEqual([1, 2]);
       expect(shown(name, "not values.@max>1")).toEqual([1]);
-      expect(shown(name, "a - 1<9 and ok==1")).toEqual([1]);
+      expect(shown(name, "a - 1<9 and ok==true")).toEqual([1]);
+      // Numbers, texts and booleans never match each other, not even with !=
+      expect(shown(name, "ok==1")).toEqual([]);
+      expect(shown(name, "a - 1<9 and ok==1")).toEqual([]);
       expect(shown(name, "a - 1<9 and name")).toEqual([1]);
-      expect(shown(name, "nope - 1<9 or ok!=1")).toEqual([2]);
+      expect(shown(name, "nope - 1<9 or ok!=true")).toEqual([2]);
+      expect(shown(name, "nope - 1<9 or ok!=1")).toEqual([]);
       expect(shown(name, "not values.@max - 1>1")).toEqual([1]);
       expect(shown(name, "values!=null and a - 1<9")).toEqual([1, 2]);
       expect(shown(name, "nope==null and a - 1<1")).toEqual([1]);
-      expect(shown(name, "text>3 and a - 1<9")).toEqual([2]);
+      expect(shown(name, "text>3 and a - 1<9")).toEqual([]);
+      expect(shown(name, 'text>"3" and a - 1<9')).toEqual([2]);
     }
   });
 
@@ -671,12 +676,13 @@ describe("expressions as in other paths", () => {
   });
 });
 
-it("compares a condition with true as loosely as a value", () => {
+it("compares a condition with true", () => {
   const items = [
     { ok: true, a: 1 },
     { ok: false, a: 2 },
   ];
   const read = (path: string) => messagePathValues(parseMessagePath(path)!, { items });
-  expect(read("/t.items[:]{ok == 1}.a")).toEqual([1]);
-  expect(read("/t.items[:]{(ok == 1) == true}.a")).toEqual([1]);
+  expect(read("/t.items[:]{(ok == true) == true}.a")).toEqual([1]);
+  expect(read("/t.items[:]{(a > 1) == false}.a")).toEqual([1]);
+  expect(read("/t.items[:]{(a > 1) == 1}.a")).toEqual([]);
 });

@@ -161,9 +161,9 @@ describe("PanelGuide", () => {
 
     expect(await screen.findByRole("heading", { name: "Open recordings" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Message paths" }));
-    expect(await screen.findByText(".@derivative")).toBeInTheDocument();
+    expect(await screen.findByText(".derivative()")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "@wrap_angle" } });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: ".wrap_angle" } });
     expect(screen.queryByRole("button", { name: "Scene" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Message paths" })).toBeInTheDocument();
   });

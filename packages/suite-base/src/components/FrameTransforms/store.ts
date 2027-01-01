@@ -27,7 +27,8 @@ export const frameTransformsStore = createStore<FrameTransformsState>(() => ({
   frames: NO_FRAMES,
 }));
 
-const usesFrames = (path: string) => path.includes("@in(");
+/** Whether `path` has `.in("map")`, which needs the transforms */
+export const usesFrames = (path: string): boolean => /\bin\(/.test(path);
 
 /** The transforms for `paths`: undefined if none uses them, or until they are read */
 export function useFrameTransforms(paths: readonly string[]): FrameTransforms | undefined {

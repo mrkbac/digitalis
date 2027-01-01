@@ -81,7 +81,8 @@ export default function Metadata({
             }
             return datatype;
           })()}
-          {` @ ${formatTimeRaw(message.receiveTime)} sec`}
+          {/* No message brings the value of a path like `2 * 4` */}
+          {message.topic === "" ? "Constant" : ` @ ${formatTimeRaw(message.receiveTime)} sec`}
         </Typography>
         {stepping && <StepButtons stepping={stepping} />}
         <CopyButton

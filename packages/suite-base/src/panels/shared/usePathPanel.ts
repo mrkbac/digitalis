@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 
 import { useShallowMemo } from "@digitalis/hooks";
-import { MessagePath, topicArgsOf } from "@digitalis/message-path";
+import { isConstantPath, MessagePath, topicArgsOf } from "@digitalis/message-path";
 import { Immutable, RenderState, SettingsTree } from "@digitalis/suite";
 import { useFrameTransforms } from "@digitalis/suite-base/components/FrameTransforms/store";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
@@ -85,9 +85,10 @@ export function usePathPanel({
     context.updatePanelSettingsEditor({ actionHandler, nodes });
   }, [context, actionHandler, nodes]);
 
-  const topics = parsedPath
-    ? [...new Set([parsedPath.topicName, ...topicArgsOf(parsedPath).map((arg) => arg.topicName)])]
-    : [];
+  const topics =
+    parsedPath && !isConstantPath(parsedPath)
+      ? [...new Set([parsedPath.topicName, ...topicArgsOf(parsedPath).map((arg) => arg.topicName)])]
+      : [];
   const memoTopics = useShallowMemo(topics);
   const readerTopic = parsedPath?.topicName;
   useEffect(() => {

@@ -973,7 +973,7 @@ describe("getMessagePathDataItems without a schema", () => {
     const items = itemsOf("/foo.items[:].v")!;
     expect(items.map(({ path }) => path)).toEqual([
       '/foo.items[:]{id=="left"}.v',
-      `/foo.items[:]{id=='the "right" one'}.v`,
+      String.raw`/foo.items[:]{id=="the \"right\" one"}.v`,
     ]);
     for (const { path, value } of items) {
       expect(itemsOf(path)).toMatchObject([{ value }]);

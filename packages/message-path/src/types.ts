@@ -130,14 +130,23 @@ export type MessagePathModifierArg =
   | Readonly<MessagePathTextArg>
   | readonly string[]
   | Readonly<MessagePathVariable>
-  | Readonly<MessagePathTopicArg>;
+  | Readonly<MessagePathTopicArg>
+  | Readonly<MessagePathValueArg>;
 
-/** A per-message modifier like `.@abs`, `.@mul(2)` or `.@product(width, height)`. */
+/** What an argument is when it is no number, field or text: a list or a boolean of a variable */
+export type MessagePathValueArg = { value: unknown };
+
+/** A per-message modifier like `.abs()`, `.mul(2)` or, in the older spelling, `.@abs`. */
 export type MessagePathModifier = {
   type: "modifier";
+  /**
+   * Written as `.abs()` or `abs(x)`, not as `.@abs`. Only matters after a slice in an expression:
+   * `(/a.b[:] * 2).max()` takes each value, as in FoxQL, and `(/a.b[:] * 2).@max` all of them.
+   */
+  isCall?: true;
   name: string;
   args: readonly MessagePathModifierArg[];
-  /** Original spelling after `.@`, e.g. `mul(2)` */
+  /** Original spelling without the `.` or `.@` before it, e.g. `mul(2)` */
   repr: string;
   /** Where it was read, see `SourceRange`; missing on parts not made by the parser */
   loc?: SourceRange;
@@ -162,7 +171,7 @@ export type MessagePathBinaryOperator =
 export type MessagePathExpression =
   | {
       kind: "literal";
-      /** Undefined for an unset variable, which yields no value; `null` only in `== null`, `!= null` */
+      /** Undefined for an unset variable, which yields no value */
       value: number | bigint | string | boolean | null | undefined;
     }
   | { kind: "variable"; variableName: string; startLoc: number }
@@ -181,13 +190,24 @@ export type MessagePathExpression =
       right: MessagePathExpression;
     }
   | {
-      /** `(a - b).@abs` */
+      /** `(a - b).abs()`, `ypr(a).yaw` or `[1, 2][0]` */
       kind: "modified";
       expression: MessagePathExpression;
-      modifiers: readonly MessagePathModifier[];
+      modifiers: readonly MessagePathStep[];
       /** Offset just after the closing parenthesis */
       end: number;
-    };
+    }
+  | {
+      /**
+       * A function of several values, like `atan2(y, x)`. `a.sub(b)` is one too if `b` is more than
+       * a constant; otherwise a function is a modifier of its first argument.
+       */
+      kind: "call";
+      name: string;
+      args: readonly MessagePathExpression[];
+      loc?: SourceRange;
+    }
+  | { kind: "array"; items: readonly MessagePathExpression[] };
 
 /** The whole expression of a path; always its first part. */
 export type MessagePathExpressionPart = {
@@ -199,15 +219,20 @@ export type MessagePathExpressionPart = {
   loc?: SourceRange;
 };
 
-export type MessagePathPart =
+/** What can follow a value */
+export type MessagePathStep =
   | MessagePathName
   | MessagePathSlice
   | MessagePathFilter
-  | MessagePathModifier
-  | MessagePathExpressionPart;
+  | MessagePathModifier;
+
+export type MessagePathPart = MessagePathStep | MessagePathExpressionPart;
 
 export type MessagePath = {
-  /** Referenced topic name; for an expression the first topic it reads */
+  /**
+   * Referenced topic name; for an expression the first topic it reads, or "" if it reads none, like
+   * `2 * 4`
+   */
   topicName: string;
   /**
    * Original spelling of the topic name in the input message path (for accurate reproduction in
@@ -228,6 +253,11 @@ export type MessagePath = {
   unwrapFirst?: true;
   /** Scalar modifiers applied to the result of `modifier`, e.g. `.@abs` in `.@derivative.@abs` */
   modifiersAfter?: readonly MessagePathModifier[];
+  /**
+   * Math on the result of `modifier` and `modifiersAfter`, like `x * 3.6` of
+   * `/a.b.derivative() * 3.6`, where `x` is a path without a topic and parts.
+   */
+  mathAfter?: MessagePathExpression;
   /** The `target`s of its `.@in("map")`, see `enterMessage` */
   frameTargets?: readonly FrameTarget[];
 };
@@ -250,7 +280,7 @@ type MessagePathStructureItemArray = {
   next: MessagePathStructureItem;
   datatype: string;
 };
-type MessagePathStructureItemPrimitive = {
+export type MessagePathStructureItemPrimitive = {
   structureType: "primitive";
   primitiveType: PrimitiveType;
   datatype: string;

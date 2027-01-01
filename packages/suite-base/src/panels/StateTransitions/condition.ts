@@ -57,6 +57,24 @@ function parseLiteral(literal: string): number | bigint | string | undefined {
 }
 
 /**
+ * Unlike the filters of a path, a condition compares `"3"` with the number 3, and `true` with 1:
+ * it is one setting for values of any type.
+ */
+function matchesLoosely(condition: MessagePathFilter, value: ValidQueriedDataValue): boolean {
+  const literal = condition.value;
+  if (typeof literal === "string" && typeof value !== "string") {
+    const number = literal.trim() === "" ? NaN : Number(literal);
+    return Number.isNaN(number)
+      ? filterMatches(condition, String(value))
+      : filterMatches({ ...condition, value: number }, Number(value));
+  }
+  if (typeof literal !== "string" && typeof value === "string") {
+    return filterMatches(condition, value.trim() === "" ? value : Number(value));
+  }
+  return filterMatches(condition, typeof value === "boolean" ? Number(value) : value);
+}
+
+/**
  * String literals are also compared against the constant name, so `== ERROR` works on ROS enum
  * constants while `== 3` (or `== "3"`) still matches the raw value.
  */
@@ -65,7 +83,7 @@ export function conditionMatches(
   value: ValidQueriedDataValue,
   constantName: string | undefined,
 ): boolean {
-  const matchesValue = filterMatches(condition, value);
+  const matchesValue = matchesLoosely(condition, value);
   if (typeof condition.value !== "string" || constantName == undefined) {
     return matchesValue;
   }

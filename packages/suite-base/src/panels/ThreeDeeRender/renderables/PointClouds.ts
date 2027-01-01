@@ -1041,7 +1041,7 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     const frame = this.renderer.normalizeFrameId(scan.missing);
     const { frameId: from, messageTime: time } = scan;
     const reason = missingTransformMessage(transformTree, frame, frame, from, time, time);
-    const message = `@in("${scan.missing}") not applied, so all points show. ${reason}`;
+    const message = `in("${scan.missing}") not applied, so all points show. ${reason}`;
     errors.add(settingsPath, MISSING_FILTER_FRAME, message);
   }
 

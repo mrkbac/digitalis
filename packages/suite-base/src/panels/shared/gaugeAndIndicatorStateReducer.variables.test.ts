@@ -76,3 +76,16 @@ describe("stateReducer with another topic's field as a modifier argument", () =>
     expect(state.latestMatchingQueriedData).toBe(9);
   });
 });
+
+describe("stateReducer with a path that reads no topic", () => {
+  it("has its value without a message, also after a seek", () => {
+    let state = initialState({ path: "" });
+    state = stateReducer(state, { type: "path", path: "$limit * 2" });
+    expect(state.latestMatchingQueriedData).toBeUndefined();
+    state = stateReducer(state, { type: "updateGlobalVariables", globalVariables: { limit: 4 } });
+    expect(state.latestMatchingQueriedData).toBe(8);
+    state = stateReducer(state, { type: "frame", messages: [message()] });
+    state = stateReducer(state, { type: "seek" });
+    expect(state.latestMatchingQueriedData).toBe(8);
+  });
+});

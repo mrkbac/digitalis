@@ -55,6 +55,7 @@ vi.mock("@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePath
 
 vi.mock("@digitalis/message-path", () => ({
   parseMessagePath: vi.fn(),
+  parseConstantPath: vi.fn(),
 }));
 
 vi.mock(

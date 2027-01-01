@@ -59,7 +59,10 @@ type DeriveState = {
   sorted: Float64Array;
 };
 
-type StreamModifiers = Pick<MessagePath, "modifier" | "unwrapFirst" | "modifiersAfter">;
+type StreamModifiers = Pick<
+  MessagePath,
+  "modifier" | "unwrapFirst" | "modifiersAfter" | "mathAfter"
+>;
 
 type Derived = {
   key: string;
@@ -747,9 +750,9 @@ export class TimestampDatasetsBuilderImpl {
   }
 
   #streamModifiers(series: Series): Immutable<StreamModifiers> {
-    const { modifier, unwrapFirst, modifiersAfter } = series.config.parsed;
+    const { modifier, unwrapFirst, modifiersAfter, mathAfter } = series.config.parsed;
     return modifier != undefined && STREAM_MODIFIERS.includes(modifier)
-      ? { modifier, unwrapFirst, modifiersAfter }
+      ? { modifier, unwrapFirst, modifiersAfter, mathAfter }
       : {};
   }
 
@@ -767,7 +770,10 @@ export class TimestampDatasetsBuilderImpl {
       return series.points.y;
     }
 
-    const key = JSON.stringify([modifiers, smoothing, rollingFunction]) ?? "";
+    const key =
+      JSON.stringify([modifiers, smoothing, rollingFunction], (_key, value: unknown) =>
+        typeof value === "bigint" ? `${value}n` : value,
+      ) ?? "";
     const { points, fullLength } = series;
     let derived = series.derived;
     if (derived == undefined || derived.key !== key) {

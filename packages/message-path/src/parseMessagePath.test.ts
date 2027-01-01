@@ -762,9 +762,9 @@ describe("parseRosPath", () => {
   });
 
   it("returns undefined for invalid strings", () => {
-    expect(parseMessagePath("[100]")).toBeUndefined();
-    expect(parseMessagePath("[-100]")).toBeUndefined();
-    expect(parseMessagePath("/topic.no.2d.arrays[0][1]")).toBeUndefined();
+    expect(parseMessagePath("[100")).toBeUndefined();
+    expect(parseMessagePath("/topic[100]")).toBeUndefined();
+    expect(parseMessagePath("/topic.foo[0][]")).toBeUndefined();
     expect(parseMessagePath("/topic.foo[].bar")).toBeUndefined();
     expect(parseMessagePath("/topic.foo[bar]")).toBeUndefined();
     expect(parseMessagePath("/topic.foo{bar==}")).toBeUndefined();

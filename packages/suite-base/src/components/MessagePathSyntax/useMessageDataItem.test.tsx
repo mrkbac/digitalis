@@ -81,6 +81,20 @@ describe("useMessageDataItem", () => {
     expect(result.current).toEqual([]);
   });
 
+  it("gives a path without a topic its value, without messages", () => {
+    const { result } = renderHook(() => useMessageDataItem("[1, 2]", { historySize: 2 }), {
+      wrapper: ({ children }) => (
+        <MockCurrentLayoutProvider>
+          <MockMessagePipelineProvider topics={topics} datatypes={datatypes}>
+            {children}
+          </MockMessagePipelineProvider>
+        </MockCurrentLayoutProvider>
+      ),
+    });
+    const queriedData = [{ path: "[1, 2]", value: [1n, 2n], constantName: undefined }];
+    expect(result.current.map((item) => item.queriedData)).toEqual([queriedData, queriedData]);
+  });
+
   it("uses the latest message", async () => {
     let messages = [fixtureMessages[0]!];
     const { result, rerender } = renderHook(({ path }) => useMessageDataItem(path), {

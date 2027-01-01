@@ -70,8 +70,8 @@ describe("parsePointFilter", () => {
     ['{@norm("x", "y")>1}', 'No such field: "x"'],
     ["{points[:]{z<HIGH}.x.@min<x}", "Compare with a number, a $variable or a field, not HIGH"],
     ["{z<HIGH}", "Compare with a number, a $variable or a field, not HIGH"],
-    ["{@in(map).z<3}", '@in needs the name of a frame in quotes, like @in("map")'],
-    ['{@in("map")<3}', '@in("map") is a position: add .x, .y, .z or .@norm'],
+    ["{@in(map).z<3}", '.in() needs the name of a frame in quotes, like .in("map")'],
+    ['{@in("map")<3}', '.in("map") is a position: add .x, .y, .z or .norm()'],
   ])("explains what is wrong in %s", (text, message) => {
     expect(parsePointFilter(text, FIELDS).problem?.message).toBe(message);
   });
@@ -100,13 +100,13 @@ describe("computedFieldCompletions", () => {
     const { items, start, end } = computedFieldCompletions(value, cursor, fields, ["top"]);
     return { items, replaces: value.slice(start, end) };
   };
-  const FIELD_ITEMS = ["x", "y", "z", "timestamp", "@norm"];
+  const FIELD_ITEMS = ["x", "y", "z", "timestamp", ".norm()"];
 
   it("offers whole examples at first", () => {
     expect(complete("|").items).toEqual([
       "height = z + 1",
-      "distance = @norm",
-      "after = timestamp - timestamp.@min",
+      "distance = .norm()",
+      "after = timestamp - timestamp.min()",
     ]);
   });
 
@@ -128,8 +128,8 @@ describe("computedFieldCompletions", () => {
 
   it("offers functions", () => {
     const { items, replaces } = complete("a = x; b = timestamp.@mi|");
-    expect(items).toContain("min");
-    expect(replaces).toBe("mi");
+    expect(items).toContain("min()");
+    expect(replaces).toBe("@mi");
   });
 });
 
@@ -143,7 +143,13 @@ describe("pointFilterCompletions", () => {
   };
 
   it("offers whole examples for an empty filter", () => {
-    expect(complete("|").items).toEqual(["{x>0}", "{y>0}", "{z>0}", "{intensity>0}", "{@norm>1}"]);
+    expect(complete("|").items).toEqual([
+      "{x>0}",
+      "{y>0}",
+      "{z>0}",
+      "{intensity>0}",
+      "{.norm()>1}",
+    ]);
   });
 
   it.each([
@@ -153,7 +159,7 @@ describe("pointFilterCompletions", () => {
     ["{not (i|)}", "i"],
     ["{z<2}{i|}", "i"],
   ])("offers fields at %s", (text, replaces) => {
-    expect(complete(text)).toEqual({ items: [...FIELDS, "@norm"], replaces });
+    expect(complete(text)).toEqual({ items: [...FIELDS, ".norm()"], replaces });
   });
 
   it("offers variables as a value", () => {
@@ -163,11 +169,16 @@ describe("pointFilterCompletions", () => {
 
   it("offers functions", () => {
     expect(complete("{z.@a|<1}")).toEqual({
-      items: expect.arrayContaining(["abs", "round(2)"]),
+      items: expect.arrayContaining(["abs()", "round(2)"]),
+      replaces: "@a",
+    });
+    expect(complete("{z.a|<1}")).toEqual({
+      items: expect.arrayContaining(["abs()", "round(2)"]),
       replaces: "a",
     });
+    expect(complete("{z<3.|}").items).toEqual([]);
     expect(complete("{z.@|}").items).not.toContain("max_age(1)");
-    expect(complete("{@|}").items).toEqual(["norm", 'in("map")']);
+    expect(complete("{@|}").items).toEqual([".norm()", '.in("map")']);
   });
 
   it("offers frames, and what a position there has", () => {
@@ -178,25 +189,25 @@ describe("pointFilterCompletions", () => {
       const { items, start, end } = pointFilterCompletions(value, cursor, FIELDS, [], frames);
       return { items, replaces: value.slice(start, end) };
     };
-    expect(inFrames("{@|}").items).toEqual(["norm", 'in("map")', 'in("base_link")']);
+    expect(inFrames("{@|}").items).toEqual([".norm()", '.in("map")', '.in("base_link")']);
     expect(inFrames('{@in("ba|")}')).toEqual({ items: frames, replaces: "ba" });
     expect(inFrames('{@in("map|_old").z<1}')).toEqual({ items: frames, replaces: "map_old" });
     expect(inFrames('{@in("ba|se(link)").z<3}').replaces).toBe("base(link)");
     expect(inFrames('{@in("|} {@in("map").z>0}').replaces).toBe("");
     expect(inFrames('{@in("map").|}').items).toEqual(["x", "y", "z"]);
-    expect(inFrames('{@in("map").@|}').items).toEqual(["norm"]);
+    expect(inFrames('{@in("map").@|}').items).toEqual(["norm()"]);
   });
 
   it("offers fields after an operator, and functions of all points", () => {
-    expect(complete("{z - |}").items).toEqual([...FIELDS, "@norm"]);
+    expect(complete("{z - |}").items).toEqual([...FIELDS, ".norm()"]);
     expect(complete("{z>in|}").items).toEqual(["$top", ...FIELDS]);
     expect(complete("{(z).@m|}")).toEqual({
-      items: expect.arrayContaining(["min", "min(0)", "mean", "length"]),
-      replaces: "m",
+      items: expect.arrayContaining(["min()", "min(0)", "mean()", "length()"]),
+      replaces: "@m",
     });
     const { items } = complete("{z.@m|}");
-    expect(items).toEqual(expect.arrayContaining(["min", "min(0)", "mean"]));
-    expect(items).not.toContain("length");
+    expect(items).toEqual(expect.arrayContaining(["min()", "min(0)", "mean()"]));
+    expect(items).not.toContain("length()");
   });
 
   it.each(["{z|}", "{z<2}|", "{z<2 |}"])("offers nothing at %s", (text) => {
