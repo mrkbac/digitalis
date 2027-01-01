@@ -67,6 +67,8 @@ type RingScan = StoredScan & {
   colorFrames?: PointFrames;
   /** The `RingArrows.key` its speeds were read with */
   speedKey?: string;
+  /** The frames of `RingArrows.frames` then */
+  speedFrames?: PointFrames;
   /** The fields a filter read last, so that a changed limit doesn't need the message again */
   filterFields?: { names: readonly string[]; layout: PointLayout; types: ShaderFields };
   /** Transforms epoch its pose row was computed at; undefined while it has no row */
@@ -161,8 +163,10 @@ export type RingArrows = {
   seconds: number;
   /** The frame at whose origin the sensor is, if it is not the points' own */
   originFrame?: string;
+  /** Other frames the speeds depend on, so that scans change with the transforms */
+  frames: readonly string[];
   /** The speed of each point in the order of the message, undefined if it has none */
-  speedsOf: (source: ScanSource) => ArrayLike<number> | undefined;
+  speedsOf: (source: ScanSource, frames: PointFrames) => ArrayLike<number> | undefined;
 };
 
 /** `values` of each point, `width` numbers for each, in the order that the points are stored in */
@@ -1030,7 +1034,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     return scan.frames.found;
   }
 
-  /** Filters and colors a scan again if the transforms around it changed */
+  /** Filters and colors a scan, and reads its speeds, again if the transforms around it changed */
   #updateFrames(scan: RingScan): void {
     const { key, frames: colorFrames = [] } = this.#coloring ?? {};
     if (colorFrames.length > 0 && scan.colorKey === key) {
@@ -1040,6 +1044,16 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         scan.colorKey = undefined;
         this.#colorsPending = true;
       }
+    }
+    const speedFrames = this.#arrows?.frames ?? [];
+    if (
+      scan.speedFrames &&
+      speedFrames.length > 0 &&
+      !isSameFrames(this.#findFrames(scan, speedFrames), scan.speedFrames)
+    ) {
+      // It takes its turn in the next `updateSpeeds`
+      scan.speedKey = undefined;
+      this.#speedsPending = true;
     }
     const { frames, isOnGpu } = scan;
     const filter = this.#filter;
@@ -1274,9 +1288,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
         page.setArrows(this.#origins);
       }
     }
-    for (const { points } of this.#pages) {
-      points.speedArrows()!.setSeconds(arrows.seconds);
-      points.speedArrows()!.testsAlpha = this.#coloring?.hidesUnpainted === true;
+    for (const page of this.#pages) {
+      this.#styleArrows(page);
     }
     if (!last || last.originFrame !== arrows.originFrame) {
       for (const scan of this.#scans) {
@@ -1284,6 +1297,14 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
       }
     }
     this.#speedsPending ||= last?.key !== arrows.key;
+  }
+
+  #styleArrows({ points }: PointPage): void {
+    const drawn = points.speedArrows();
+    if (drawn && this.#arrows) {
+      drawn.setSeconds(this.#arrows.seconds);
+      drawn.testsAlpha = this.#coloring?.hidesUnpainted === true;
+    }
   }
 
   #placeSensor(scan: RingScan): void {
@@ -1335,7 +1356,8 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     if (!arrows || !out) {
       return;
     }
-    const speeds = source && arrows.speedsOf(source);
+    scan.speedFrames = this.#findFrames(scan, arrows.frames);
+    const speeds = source && arrows.speedsOf(source, scan.speedFrames);
     if (speeds?.length === count) {
       for (let i = 0; i < count; i++) {
         out[i] = speeds[order ? order[i]! : i]!;
@@ -2011,6 +2033,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     const page = new PointPage(points, this.#hiddenSlot);
     page.frames = this.#frameRows;
     page.setArrows(this.#origins);
+    this.#styleArrows(page);
     this.#pages.push(page);
     return page;
   }

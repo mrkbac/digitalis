@@ -306,11 +306,17 @@ export function setOrigin(
   rows: ArrayLike<number> | undefined,
 ): void {
   const out = origins.array as Float32Array;
+  let isChanged = false;
   for (let axis = 0; axis < 3; axis++) {
     // The inverse of a rotation is its transpose
-    out[slot * 4 + axis] = rows
-      ? -(rows[axis]! * rows[3]! + rows[4 + axis]! * rows[7]! + rows[8 + axis]! * rows[11]!)
+    const value = rows
+      ? 0 - rows[axis]! * rows[3]! - rows[4 + axis]! * rows[7]! - rows[8 + axis]! * rows[11]!
       : NaN;
+    const at = slot * 4 + axis;
+    isChanged ||= !Object.is(out[at], Math.fround(value));
+    out[at] = value;
   }
-  addRange(origins, slot * 4, 4);
+  if (isChanged) {
+    addRange(origins, slot * 4, 4);
+  }
 }

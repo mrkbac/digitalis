@@ -231,7 +231,7 @@ type ScanSources = {
 };
 
 type CloudArrows = RingArrows & {
-  speedsOfCloud: (cloud: PointCloud | PointCloud2) => Float64Array;
+  speedsOfCloud: (cloud: PointCloud | PointCloud2, frames: PointFrames) => Float64Array;
 };
 
 /** Finds the frames `names` for a cloud that is not in a history */
@@ -441,6 +441,8 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
   /** What `#filter` was made from */
   #filterInput: { text: string; fields: string; variables: unknown } | undefined;
   #latestMask: PointMask | undefined;
+  /** How the speeds were last found, for clouds that lack the field, e.g. empty ones */
+  #speed: { setting: string; number: MessagePathFilter } | undefined;
   readonly #findFrames: FindCloudFrames;
   /** The other frames that the filter and color of the latest scan use, as they were applied */
   #latestFrames: PointFrames = new Map();
@@ -1826,28 +1828,40 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     if (settings.speedArrows !== true) {
       return undefined;
     }
-    const names = this.userData.latestPointCloud.fields.map(({ name }) => name);
-    const computed = this.#filledComputed;
-    const field = speedFieldOf(settings, [...names, ...computed.map(({ name }) => name)]);
-    if (field == undefined) {
+    const setting = `${settings.speedField ?? ""};${settings.computedFields ?? ""}`;
+    const number = this.#speedNumber(settings);
+    if (number) {
+      this.#speed = { setting, number };
+    } else if (this.#speed?.setting !== setting) {
       return undefined;
     }
-    const number: MessagePathFilter = computed.find(({ name }) => name === field)?.number ?? {
-      type: "filter",
-      path: [field],
-      nameLoc: 0,
-      valueLoc: 0,
-      repr: field,
-    };
+    return this.#arrowsFor(this.#speed.number, settings);
+  }
+
+  /** What gives the speed of a point, undefined if the latest cloud doesn't have it */
+  #speedNumber(settings: LayerSettingsPointClouds): MessagePathFilter | undefined {
+    const { fields } = this.userData.latestPointCloud;
+    const names = fields.filter(isSupportedField).map(({ name }) => name);
+    const computed = this.#filledComputed;
+    const field = speedFieldOf(settings, [...names, ...computed.map(({ name }) => name)]);
+    const number = computed.find(({ name }) => name === field)?.number;
+    if (number || field == undefined || !names.includes(field)) {
+      return number;
+    }
+    return { type: "filter", path: [field], nameLoc: 0, valueLoc: 0, repr: field };
+  }
+
+  #arrowsFor(number: MessagePathFilter, settings: LayerSettingsPointClouds): CloudArrows {
     const frames = filterFrames([number]);
-    const speedsOf = (cloud: PointCloud | PointCloud2) =>
-      pointNumbers(filterLayout(cloud), number, { frames: this.#findFrames(cloud, frames) });
+    const speedsOf = (cloud: PointCloud | PointCloud2, found: PointFrames) =>
+      pointNumbers(filterLayout(cloud), number, { frames: found });
     const { speedArrowSeconds, speedOriginFrame } = settings;
     return {
       key: numberKey(number),
       seconds: speedArrowSeconds ?? DEFAULT_SPEED_ARROW_SECONDS,
       originFrame: speedOriginFrame,
-      speedsOf: (source) => speedsOf(normalizeCloudMessage(source.message)),
+      frames,
+      speedsOf: (source, found) => speedsOf(normalizeCloudMessage(source.message), found),
       speedsOfCloud: speedsOf,
     };
   }
@@ -1859,24 +1873,26 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
     // While there is no latest scan, no point is drawn that could have an arrow
     const arrows = renderable.decoded ? this.#arrows(settings) : undefined;
     const { originFrame } = arrows ?? {};
-    const originRows =
-      originFrame == undefined
-        ? OWN_ORIGIN
-        : this.#findFrames(cloud, [originFrame]).get(originFrame);
+    const needed = [...(originFrame != undefined ? [originFrame] : []), ...(arrows?.frames ?? [])];
+    const frames = this.#findFrames(cloud, needed);
+    const originRows = originFrame == undefined ? OWN_ORIGIN : frames.get(originFrame);
+    const speedFrames = arrows?.frames.map((name) => Array.from(frames.get(name) ?? []));
     renderable.setArrows(
       arrows && {
         ...arrows,
+        key: `${arrows.key} ${JSON.stringify(speedFrames)}`,
         cloud,
         testsAlpha: hideUnpaintedPoints(settings),
         originRows,
-        speedsOf: () => arrows.speedsOfCloud(cloud),
+        speedsOf: () => arrows.speedsOfCloud(cloud, frames),
       },
     );
-    if (originFrame == undefined || originRows) {
+    const missing = needed.find((name) => !frames.has(name));
+    if (missing == undefined) {
       errors.remove(settingsPath, MISSING_SENSOR_FRAME);
       return;
     }
-    const frame = this.renderer.normalizeFrameId(originFrame);
+    const frame = this.renderer.normalizeFrameId(missing);
     const reason = missingTransformMessage(
       this.renderer.transformTree,
       frame,

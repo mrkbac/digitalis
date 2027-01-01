@@ -217,4 +217,41 @@ describe("speed arrows of point clouds", () => {
     expect(arrowsOf(ring().points(), 2).speeds).toEqual([5, -2]);
     expect(renderable().needsHistory()).toBe(false);
   });
+
+  it("keeps the arrows of older scans when a cloud has no speed or nothing at all", () => {
+    const { extension, play, ring, arrowsOf, event } = setup({ decayTime: 10, speedArrows: true });
+    play(1);
+    play(2);
+    const arrows = ring().points().speedArrows();
+    const empty = event(3);
+    empty.message = { ...empty.message, width: 0, fields: [], data: new Uint8Array(0) };
+    extension.getSubscriptions()[0]!.subscription.handler(empty);
+    extension.startFrame(3_000_000_000n, "map", "map");
+
+    expect(ring().points().speedArrows()).toBe(arrows);
+    expect(arrowsOf(ring().points(), 4).speeds).toEqual([5, -2, 5, -2]);
+  });
+
+  it("computes speeds in another frame once its transform is there", () => {
+    const { extension, play, latest, ring, arrowsOf, transformTree, errors } = setup({
+      decayTime: 10,
+      speedArrows: true,
+      speedField: "away",
+      computedFields: 'away = .in("radar").x',
+    });
+    play(1);
+    play(2);
+    expect(arrowsOf(latest(), 2).speeds).toEqual([NaN, NaN]);
+    expect(errors.add).toHaveBeenCalledWith(
+      ["topics", topic],
+      "MISSING_SENSOR_FRAME",
+      expect.any(String),
+    );
+
+    transformTree.addTransform("radar", "base_link", 0n, new Transform([1, 0, 0], [0, 0, 0, 1]));
+    extension.startFrame(2_000_000_000n, "map", "map");
+    extension.startFrame(2_000_000_000n, "map", "map");
+    expect(arrowsOf(latest(), 2).speeds).toEqual([0, 2]);
+    expect(arrowsOf(ring().points(), 2).speeds).toEqual([0, 2]);
+  });
 });

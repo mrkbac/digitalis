@@ -311,7 +311,7 @@ export const threeDee = {
     'Extra fields to color by and to filter, separated by semicolons: `.norm(); height = z + 1.8`. Written like a message path, also `.in("map").z`. `t.min()` is the smallest of the whole scan: `age = t - t.min()`. The name is optional.',
   speedArrows: "Speed arrows",
   speedArrowsHelp:
-    "Draws an arrow on each point for the speed a radar measured. Orange moves away from the sensor, blue toward it. Above 500,000 points, only some get an arrow.",
+    "Draws an arrow on each point for the speed a radar measured. Orange moves away from the sensor, blue toward it. Above 500,000 points, hidden ones included, only some get an arrow.",
   speedField: "Speed field",
   speedFieldHelp:
     "Speed along the line from the sensor to the point, in m/s, positive away from the sensor. A computed field can turn it round, `away = 0 - v`, or make it of two parts, `away = (x * vx + y * vy) / .norm(x, y)`.",
