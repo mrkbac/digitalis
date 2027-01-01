@@ -31,6 +31,7 @@ describe("parseGoToTime", () => {
     ["12:01 am", at("2026-03-05T00:01:00Z")],
     ["11:00 AM", at("2026-03-04T11:00:00Z")],
     ["2026-03-04T23:58:00", at("2026-03-04T23:58:00Z")],
+    ["11:56 P", undefined],
     ["/odom.x", undefined],
     ["2 * 4", undefined],
   ])("reads %s", (text, expected) => {
@@ -42,6 +43,17 @@ describe("parseGoToTime", () => {
       at("2026-03-04T23:56:10Z"),
     );
   });
+});
+
+it("keeps the zone of an ISO time", () => {
+  for (const text of [
+    "2026-03-04T23:58Z",
+    "2026-03-05T01:58+02:00",
+    "2026-03-05T01:58:00+0200",
+    "2026-03-04T18:58:00",
+  ]) {
+    expect(parseGoToTime(text, range, "America/New_York")).toEqual(at("2026-03-04T23:58:00Z"));
+  }
 });
 
 it("takes the start as it is shown, in milliseconds, for the start", () => {

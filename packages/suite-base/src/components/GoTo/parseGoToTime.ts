@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { type Time, add, compare, fromRFC3339String } from "@foxglove/rostime";
+import { type Time, add, compare, fromMillis, fromRFC3339String } from "@foxglove/rostime";
 
 import { parseSeekInput } from "@digitalis/suite-base/components/CommandPalette/commands";
 import { formatDate, parseTimeStr } from "@digitalis/suite-base/util/formatTime";
 import parseFuzzyRosTime from "@digitalis/suite-base/util/parseFuzzyRosTime";
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T/;
+const ISO_ZONE_RE = /(Z|[+-]\d{2}(:?\d{2})?)$/;
 const DATE_RE = /^\d{4}-\d{1,2}-\d{1,2}(\s|$)/;
 // Seconds or nanoseconds since 1970, which a float can't hold exactly
 const EPOCH_RE = /^\d{9,}(\.\d+)?$/;
@@ -51,8 +52,11 @@ function parseTime(
   timezone: string | undefined,
 ): Time | undefined {
   if (ISO_RE.test(text)) {
-    // Without a zone, it is in the one shown
-    return fromRFC3339String(text) ?? parseTimeStr(text.replace("T", " "), timezone);
+    if (!ISO_ZONE_RE.test(text)) {
+      return parseTimeStr(text.replace("T", " "), timezone);
+    }
+    const ms = Date.parse(text);
+    return fromRFC3339String(text) ?? (Number.isNaN(ms) ? undefined : fromMillis(ms));
   }
   if (DATE_RE.test(text)) {
     return parseTimeStr(text, timezone);
@@ -61,6 +65,10 @@ function parseTime(
     return parseFuzzyRosTime(text);
   }
   if (CLOCK_12H_RE.test(text)) {
+    if (!/[AP]M/i.test(text)) {
+      // Still being typed
+      return undefined;
+    }
     return (
       timeOfDay(text, range, timezone) ??
       parseTimeStr(`${formatDate(range.start, timezone)} ${text}`, timezone)

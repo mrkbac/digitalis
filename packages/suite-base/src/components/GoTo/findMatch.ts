@@ -52,17 +52,25 @@ export async function* readInSlices(
   signal: AbortSignal,
   onProgress?: (time: Time) => void,
 ): AsyncGenerator<MessageEvent> {
-  const canceled = Promise.withResolvers<undefined>();
+  let cancelRead = () => {};
   const onAbort = () => {
-    canceled.resolve(undefined);
+    cancelRead();
   };
   signal.addEventListener("abort", onAbort);
   const isCanceled = () => signal.aborted;
   const iterator = messages[Symbol.asyncIterator]();
+  // A promise for each read: racing them with a lasting one would keep every message in memory
+  const read = async () =>
+    await new Promise<IteratorResult<MessageEvent> | undefined>((resolve, reject) => {
+      cancelRead = () => {
+        resolve(undefined);
+      };
+      iterator.next().then(resolve, reject);
+    });
   let sliceStart = performance.now();
   try {
     while (!isCanceled()) {
-      const next = await Promise.race([iterator.next(), canceled.promise]);
+      const next = await read();
       if (!next || next.done === true) {
         return;
       }
