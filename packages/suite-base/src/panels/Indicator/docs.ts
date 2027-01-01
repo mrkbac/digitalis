@@ -27,7 +27,11 @@ const docs: PanelDocs = {
         ? { ...DEFAULT_CONFIG, ...config }
         : {
             ...DEFAULT_CONFIG,
-            rules: DEFAULT_CONFIG.rules.map((rule) => ({ ...rule, alertSound: "beep" as const })),
+            rules: DEFAULT_CONFIG.rules.map((rule) => ({
+              ...rule,
+              alertSound: "beep" as const,
+              alertClip: true,
+            })),
           },
       undefined,
       "default",
@@ -79,6 +83,15 @@ const docs: PanelDocs = {
         "Play again to go on to the next match.",
       ],
     },
+    {
+      title: "Keep a clip of every incident",
+      intro: "Save the seconds around an alert while you are connected to a robot.",
+      steps: [
+        "Turn on **Keep clip** on the rule.",
+        "Set **Seconds before** and **Seconds after**.",
+        "Open **Live recordings** in the app menu to play, download or delete clips.",
+      ],
+    },
   ],
   sections: [
     {
@@ -89,7 +102,13 @@ const docs: PanelDocs = {
           "Short peaks count",
           "Every message is checked, also ones between two screen updates. Playback at 10× speed or more skips some.",
         ],
-        ["Mute", "Silences sounds and notifications. **Pause playback** still pauses."],
+        ["Mute", "Silences sounds and notifications. **Pause playback** and **Keep clip** go on."],
+        ["What a clip holds", "All topics that open panels show. Other topics aren't received."],
+        ["Alerts close together", "They share one clip of up to 5 minutes."],
+        [
+          "Limits",
+          "20 clips per connection. Browser storage keeps the newest 50, in up to a quarter of the disk budget. Pick a folder in **Live recordings** to keep more.",
+        ],
       ],
     },
   ],

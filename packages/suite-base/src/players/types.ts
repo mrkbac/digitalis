@@ -26,6 +26,10 @@ import {
   IteratorResult,
 } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import type {
+  KeepLiveClipArgs,
+  LiveClipResult,
+} from "@digitalis/suite-base/players/liveHistory/AlertClips";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { Range } from "@digitalis/suite-base/util/ranges";
 import { NotificationSeverity } from "@digitalis/suite-base/util/sendNotification";
@@ -165,6 +169,11 @@ export interface Player {
   setCompareOffsets?(offsetsSec: readonly number[], request: number): void;
   /** Write the rolling live history to an MCAP file. Available with PlayerCapabilities.liveHistory. */
   exportLiveHistory?(writable: IWritable): Promise<void>;
+  /**
+   * Keep the time around an alert of a live session as a file among the live recordings. Resolves
+   * once it is written. Available with PlayerCapabilities.liveHistory.
+   */
+  keepLiveClip?(args: KeepLiveClipArgs): Promise<LiveClipResult>;
   /**
    * Live sources: the state panels were shown on `topics`, for a panel that subscribes to a topic
    * others already get: each topic's last message, and for transform topics the last one per child

@@ -17,7 +17,7 @@ import type {
 import { moveItem, moveUpDownActions } from "@digitalis/suite-base/panels/utils";
 
 import { NotificationPermissionState, describeNotificationPermission, hasAlert } from "./alerts";
-import { DEFAULT_FALLBACK_COLOR } from "./constants";
+import { DEFAULT_CLIP_SEC, DEFAULT_FALLBACK_COLOR, MAX_CLIP_SIDE_SEC } from "./constants";
 import { IndicatorConfig, IndicatorRule } from "./types";
 
 function ruleToString(rule: IndicatorRule): string {
@@ -166,6 +166,34 @@ const memoizedCreateRuleNode = memoizeWeak(
           value: rule.alertPause ?? false,
           help: "Pause at the message that makes this rule match, in recordings and live data",
         },
+        alertClip: {
+          label: "Keep clip",
+          input: "boolean",
+          value: rule.alertClip ?? false,
+          help: "On live data, save the time around the alert to Live recordings, with the topics panels show",
+        },
+        ...(rule.alertClip === true && {
+          clipBeforeSec: {
+            label: "Seconds before",
+            input: "number",
+            min: 0,
+            max: MAX_CLIP_SIDE_SEC,
+            step: 1,
+            value: rule.clipBeforeSec,
+            placeholder: String(DEFAULT_CLIP_SEC),
+            help: "How much of the clip is before the alert. At most the Live history length in the app's settings.",
+          },
+          clipAfterSec: {
+            label: "Seconds after",
+            input: "number",
+            min: 0,
+            max: MAX_CLIP_SIDE_SEC,
+            step: 1,
+            value: rule.clipAfterSec,
+            placeholder: String(DEFAULT_CLIP_SEC),
+            help: "How long the clip goes on after the alert. Another alert meanwhile makes it longer.",
+          },
+        }),
       },
     };
   },

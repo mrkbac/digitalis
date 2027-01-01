@@ -60,6 +60,7 @@ const NOT_IN_WEBKIT = [
   /inspect-topic-settings\.web/,
   // Its private windows, which Playwright tests in, have no storage for files
   /finishes a live recording the app was closed on/,
+  /keeps a clip/,
   // WebKit ignores scrollbar-gutter once ::-webkit-scrollbar is styled
   /sidebar-scrollbar\.web/,
   // It merges the fast mouse moves of these tests into one

@@ -25,6 +25,11 @@ export type IndicatorRule = {
   alertNotify?: boolean;
   /** Pause playback at the message that made this rule the matching rule. */
   alertPause?: boolean;
+  /** On live data, keep the time around the message that made this rule match as a recording. */
+  alertClip?: boolean;
+  /** Seconds of the clip before and after that message; see DEFAULT_CLIP_SEC */
+  clipBeforeSec?: number;
+  clipAfterSec?: number;
 };
 
 export type RawValueIndicator = undefined | boolean | bigint | number | string;
@@ -36,7 +41,7 @@ export type IndicatorConfig = {
   path: string;
   rules: IndicatorRule[];
   style: IndicatorStyle;
-  /** Silences the sounds and notifications of this panel; `alertPause` still pauses. */
+  /** Silences the sounds and notifications of this panel; pauses and clips go on. */
   alertsMuted?: boolean;
 };
 

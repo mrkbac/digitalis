@@ -17,6 +17,10 @@ import {
   Subscription,
 } from "@digitalis/suite";
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import type {
+  KeepLiveClipArgs,
+  LiveClipResult,
+} from "@digitalis/suite-base/players/liveHistory/AlertClips";
 import { PlayerAlert, Topic } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
@@ -141,6 +145,14 @@ export type BuiltinPanelExtensionContext = {
    * be controlled. Returns whether it paused.
    */
   unstable_pausePlayback?: (at?: Time) => boolean;
+
+  /**
+   * Keep the time around an alert of a live session as a file (see Player.keepLiveClip), by default
+   * around now. Resolves to undefined for recordings, which have it already.
+   */
+  unstable_keepLiveClip?: (
+    args: Omit<KeepLiveClipArgs, "at"> & { at?: Time },
+  ) => Promise<LiveClipResult | undefined>;
 
   /** Whether playback left out messages since the last seek, e.g. at a high speed */
   unstable_hasSkippedMessages?: () => boolean;

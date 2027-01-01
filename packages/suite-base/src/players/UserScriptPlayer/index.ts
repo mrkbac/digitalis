@@ -41,6 +41,10 @@ import {
 } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 import { hasTransformerErrors } from "@digitalis/suite-base/players/UserScriptPlayer/utils";
 import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import type {
+  KeepLiveClipArgs,
+  LiveClipResult,
+} from "@digitalis/suite-base/players/liveHistory/AlertClips";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -1906,6 +1910,15 @@ export default class UserScriptPlayer implements Player {
   // Script outputs get the topic's last message instead
   public getLiveState(topics: ReadonlySet<string>): MessageEvent[] {
     return this.#player.getLiveState?.(topics) ?? [];
+  }
+
+  public async keepLiveClip(args: KeepLiveClipArgs): Promise<LiveClipResult> {
+    return (
+      (await this.#player.keepLiveClip?.(args)) ?? {
+        type: "failed",
+        error: new Error("This connection keeps no history"),
+      }
+    );
   }
 
   public async exportLiveHistory(writable: IWritable): Promise<void> {

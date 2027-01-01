@@ -23,7 +23,7 @@ export function hasAlert(rule: IndicatorRule | undefined): boolean {
 
 /** Whether anything happens when the rule starts matching. */
 export function isAlerting(rule: IndicatorRule): boolean {
-  return hasAlert(rule) || rule.alertPause === true;
+  return hasAlert(rule) || rule.alertPause === true || rule.alertClip === true;
 }
 
 /**

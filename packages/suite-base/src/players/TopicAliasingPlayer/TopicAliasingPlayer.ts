@@ -13,6 +13,10 @@ import Logger from "@digitalis/log";
 import type { IWritable } from "@digitalis/mcap-core";
 import { Immutable, Metadata, MessageEvent, ParameterValue } from "@digitalis/suite";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import type {
+  KeepLiveClipArgs,
+  LiveClipResult,
+} from "@digitalis/suite-base/players/liveHistory/AlertClips";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -223,6 +227,15 @@ export class TopicAliasingPlayer implements Player {
 
   public setCompareOffsets(offsetsSec: readonly number[], request: number): void {
     this.#player.setCompareOffsets?.(offsetsSec, request);
+  }
+
+  public async keepLiveClip(args: KeepLiveClipArgs): Promise<LiveClipResult> {
+    return (
+      (await this.#player.keepLiveClip?.(args)) ?? {
+        type: "failed",
+        error: new Error("This connection keeps no history"),
+      }
+    );
   }
 
   public async exportLiveHistory(writable: IWritable): Promise<void> {

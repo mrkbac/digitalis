@@ -43,6 +43,7 @@ import {
 } from "./alerts";
 import { INDICATOR_BUTTONS } from "./buttons";
 import { getMatchingRule } from "./getMatchingRule";
+import { keepClip } from "./keepClip";
 import { buildSettingsTree, settingsActionReducer } from "./settings";
 import { IndicatorAlertSound, IndicatorProps, RawValueIndicator } from "./types";
 
@@ -192,6 +193,9 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
         if (rule.alertNotify === true) {
           showAlertNotification(config.path, rule.label, notificationTag);
         }
+      }
+      if (rule.alertClip === true) {
+        void keepClip(context, rule, receiveTime);
       }
       if (rule.alertPause === true && context.unstable_pausePlayback?.(receiveTime) === true) {
         break; // later alerts come once playback goes on

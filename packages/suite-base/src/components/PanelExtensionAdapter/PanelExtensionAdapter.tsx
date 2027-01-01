@@ -1039,6 +1039,20 @@ function PanelExtensionAdapter(
         return true;
       },
 
+      unstable_keepLiveClip: async ({ at, ...args }) => {
+        const ctx = getMessagePipelineContext();
+        const time = at ?? ctx.playerState.activeData?.currentTime;
+        if (!isMounted() || !time || isRecordingSource(ctx.playerState.capabilities)) {
+          return undefined;
+        }
+        return (
+          (await ctx.keepLiveClip?.({ at: time, ...args })) ?? {
+            type: "failed",
+            error: new Error("This connection keeps no history"),
+          }
+        );
+      },
+
       unstable_setStepTopic: (topic: string | undefined) => {
         if (isMounted()) {
           setNamedStepTopic({ topic });
@@ -1244,6 +1258,8 @@ function PanelExtensionAdapter(
       unstable_setAlert: ctx.unstable_setAlert && ifCurrent(ctx.unstable_setAlert),
       unstable_pausePlayback: (at) =>
         isCurrentInstance && ctx.unstable_pausePlayback?.(at) === true,
+      unstable_keepLiveClip: async (args) =>
+        isCurrentInstance ? await ctx.unstable_keepLiveClip?.(args) : undefined,
       unstable_setStepTopic: ctx.unstable_setStepTopic && ifCurrent(ctx.unstable_setStepTopic),
       unstable_setMessagePathDropConfig: ifCurrent(ctx.unstable_setMessagePathDropConfig),
       unstable_subscribeMessageRange: subscribeInstanceRange,

@@ -12,3 +12,7 @@ export const DEFAULT_CONFIG: IndicatorConfig = {
   fallbackLabel: "False",
   rules: [{ operator: "=", rawValue: "true", color: "#68e24a", label: "True" }],
 };
+
+/** Seconds of an alert's clip before and after the alert, unless the rule says otherwise. */
+export const DEFAULT_CLIP_SEC = 10;
+export const MAX_CLIP_SIDE_SEC = 120;

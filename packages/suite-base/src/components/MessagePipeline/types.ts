@@ -11,6 +11,10 @@ import type { IWritable } from "@digitalis/mcap-core";
 import { Immutable, MessageEvent, Metadata, ParameterValue } from "@digitalis/suite";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import type {
+  KeepLiveClipArgs,
+  LiveClipResult,
+} from "@digitalis/suite-base/players/liveHistory/AlertClips";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -45,6 +49,7 @@ export type MessagePipelineContext = Immutable<{
   /** When recordings are compared: see Player.setCompareOffsets */
   setCompareOffsets?: (offsetsSec: readonly number[], request: number) => void;
   exportLiveHistory?: (writable: IWritable) => Promise<void>;
+  keepLiveClip?: (args: KeepLiveClipArgs) => Promise<LiveClipResult>;
   // Don't render the next frame until the returned function has been called.
   pauseFrame: (name: string) => ResumeFrame;
   getBatchIterator: (

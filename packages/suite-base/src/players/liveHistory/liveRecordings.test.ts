@@ -5,6 +5,8 @@ import {
   STORAGE_UNAVAILABLE_ERROR,
   browserDirectory,
   chooseRecordingFolder,
+  MAX_CLIPS,
+  evictClips,
   evictLiveRecordings,
   forgetRecordingFolder,
   listLiveRecordings,
@@ -141,6 +143,36 @@ describe("evictLiveRecordings", () => {
       "live-2026-01-03T00-00-00.mcap",
       "notes.txt",
     ]);
+  });
+
+  it("leaves clips of alerts, which count towards the budget, to their own limits", async () => {
+    files.set("clip-2026-01-01T00-00-00-000-ab12-Low.mcap", 100);
+    // 400 + 300 + 200 + 100: the clip is the oldest, but a recording goes
+    expect((await evictLiveRecordings(600)).deleted).toEqual(["live-2026-01-01T00-00-00.mcap"]);
+    // in the list they are sorted in by time
+    files.set("clip-2026-01-02T12-00-00-000-ab12-Low.mcap", 100);
+    expect((await listLiveRecordings()).map(({ name }) => name.slice(0, 15))).toEqual([
+      "live-2026-01-03",
+      "clip-2026-01-02",
+      "live-2026-01-02",
+      "clip-2026-01-01",
+    ]);
+    // a quarter of 400 fits one of them
+    expect(await evictClips(400)).toEqual(["clip-2026-01-01T00-00-00-000-ab12-Low.mcap"]);
+    // the newest stays even if it is too large
+    expect(await evictClips(4)).toEqual([]);
+  });
+
+  it("deletes the oldest clips past their number", async () => {
+    for (let i = 0; i < MAX_CLIPS + 2; i++) {
+      const second = String(i).padStart(2, "0");
+      files.set(`clip-2026-01-01T00-00-${second}-000-ab12-Low.mcap`, 1);
+    }
+    expect(await evictClips(1e9)).toEqual([
+      "clip-2026-01-01T00-00-00-000-ab12-Low.mcap",
+      "clip-2026-01-01T00-00-01-000-ab12-Low.mcap",
+    ]);
+    expect(files.has("live-2026-01-01T00-00-00.mcap")).toBe(true);
   });
 
   it("deletes the next oldest when one can't be locked", async () => {
@@ -291,6 +323,22 @@ describe("liveRecordingName", () => {
     const name = liveRecordingName(start, liveMachine("ws://robot.local:8765/x"), "ab12");
     expect(name).toBe("live-2026-11-07T10-30-00-123-ab12@robot.local_8765.mcap");
     expect(parseLiveRecordingName(name)).toEqual({ start, machine: "robot.local:8765" });
+  });
+
+  it("names the clip of an alert and reads it back", () => {
+    const machine = liveMachine("ws://robot.local:8765/x");
+    const name = liveRecordingName(start, machine, "ab12", "Battery: zu niedrig – Übergröße/2");
+    expect(name).toBe(
+      "clip-2026-11-07T10-30-00-123-ab12-Battery_zu_niedrig_Übergröße_2@robot.local_8765.mcap",
+    );
+    expect(parseLiveRecordingName(name)).toEqual({
+      start,
+      machine: "robot.local:8765",
+      clip: "Battery zu niedrig Übergröße 2",
+    });
+    expect(liveRecordingName(start, undefined, "ab12", "?!")).toBe(
+      "clip-2026-11-07T10-30-00-123-ab12-Alert.mcap",
+    );
   });
 
   it("reads names without a machine", () => {
