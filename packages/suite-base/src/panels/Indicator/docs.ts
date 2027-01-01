@@ -104,6 +104,7 @@ const docs: PanelDocs = {
         ],
         ["Mute", "Silences sounds and notifications. **Pause playback** and **Keep clip** go on."],
         ["What a clip holds", "All topics that open panels show. Other topics aren't received."],
+        ["Alerts while you look back", "They keep a clip as far as the Live history goes back."],
         ["Alerts close together", "They share one clip of up to 5 minutes."],
         [
           "Limits",

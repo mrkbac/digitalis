@@ -37,6 +37,12 @@ export async function keepClip(
         { variant: "warning" },
       );
       return;
+    case "tooOld":
+      showToast(
+        `No clip of “${rule.label}”: playback is further back than the Live history in memory.`,
+        { variant: "warning" },
+      );
+      return;
     case "failed":
       showToast(`Couldn’t keep a clip: ${result.error.message}`, { variant: "error" });
   }

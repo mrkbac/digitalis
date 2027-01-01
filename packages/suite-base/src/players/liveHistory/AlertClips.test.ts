@@ -4,7 +4,7 @@ import { Time } from "@foxglove/rostime";
 
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
-import { AlertClips, MAX_CLIP_BYTES, MAX_CLIP_SEC, MAX_CLIPS_PER_SESSION } from "./AlertClips";
+import { AlertClips, MAX_CLIP_BYTES, MAX_CLIP_SEC, MAX_CLIPS_PER_CONNECTION } from "./AlertClips";
 import { LiveHistoryBuffer } from "./LiveHistoryBuffer";
 
 const SEC = 1_000_000_000n;
@@ -134,15 +134,40 @@ describe("AlertClips", () => {
     expect(files).toHaveLength(2);
   });
 
-  it("stops at a number of clips per session, and says so once", async () => {
-    for (let i = 0; i < MAX_CLIPS_PER_SESSION; i++) {
+  it("has no clip of what is not in memory any more", async () => {
+    receive(50); // 30 s are kept
+    await expect(keep(10)).resolves.toEqual({ type: "tooOld" });
+    expect(files).toHaveLength(0);
+  });
+
+  it("keeps an earlier alert of the replayed history beside the open clip", async () => {
+    const live = keep(10, 2);
+    await expect(keep(5, 2, 20)).resolves.toMatchObject({ type: "kept", durationSec: 7 });
+    expect(times(1)).toEqual([3, 3, 4, 5, 6, 7, 8, 9, 10]);
+    receive(13);
+    await expect(live).resolves.toMatchObject({ type: "kept", durationSec: 4, isPartial: false });
+  });
+
+  it("ignores an alert from before the clock was reset", async () => {
+    clips.reset();
+    now = { sec: 1, nsec: 0 };
+    await expect(keep(10)).resolves.toEqual({ type: "covered" });
+    expect(files).toHaveLength(0);
+  });
+
+  it("stops at a number of clips per connection, and says so once", async () => {
+    for (let i = 0; i < MAX_CLIPS_PER_CONNECTION; i++) {
+      clips.reset(); // e.g. a recording played in a loop
       receive(100 + i * 10);
       void keep(100 + i * 10);
     }
     receive(1000);
-    await expect(keep(1000)).resolves.toEqual({ type: "limit", maxClips: MAX_CLIPS_PER_SESSION });
+    await expect(keep(1000)).resolves.toEqual({
+      type: "limit",
+      maxClips: MAX_CLIPS_PER_CONNECTION,
+    });
     await expect(keep(1000)).resolves.toEqual({ type: "covered" });
-    expect(files).toHaveLength(MAX_CLIPS_PER_SESSION);
+    expect(files).toHaveLength(MAX_CLIPS_PER_CONNECTION);
   });
 
   it("keeps the newest data when there is too much", async () => {

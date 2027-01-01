@@ -358,23 +358,30 @@ export async function evictClips(budgetBytes: number): Promise<string[]> {
   // Under the folder lock, like evictLiveRecordings
   return await navigator.locks.request(FOLDER_LOCK, async () => {
     const factor = (await getRecordingFolder()) != undefined ? HELD_FOR_FOLDER_BUDGETS : 1;
-    const clips = (await listDirectory(await browserDirectory(), "browser"))
-      .filter((rec) => isClip(rec.name))
-      .sort(byStart);
-    return await deleteOldest(
-      clips,
-      ({ count, bytes }) =>
-        count <= 1 ||
-        (count <= MAX_CLIPS * factor && bytes <= budgetBytes * CLIPS_BUDGET_SHARE * factor),
-    );
+    const all = await listDirectory(await browserDirectory(), "browser");
+    return await deleteOldestClips(all, budgetBytes, factor);
   });
+}
+
+async function deleteOldestClips(
+  recordings: readonly LiveRecording[],
+  budgetBytes: number,
+  factor: number,
+): Promise<string[]> {
+  return await deleteOldest(
+    recordings.filter((rec) => isClip(rec.name)).sort(byStart),
+    ({ count, bytes }) =>
+      count <= 1 ||
+      (count <= MAX_CLIPS * factor && bytes <= budgetBytes * CLIPS_BUDGET_SHARE * factor),
+  );
 }
 
 /**
  * Delete the oldest finished recordings in browser storage until they and `activeBytes` (the file
  * being written) fit `budgetBytes`, or `HELD_FOR_FOLDER_BUDGETS` times that while a folder is
- * picked. Never touches a recording that is being written, or the clips of alerts, which count
- * towards the budget but have limits of their own (see evictClips). If the folder can't be looked
+ * picked. Never touches a recording that is being written. Clips of alerts count towards the
+ * budget, but have limits of their own (see evictClips), applied first: after the budget was
+ * lowered, they would otherwise push out every recording. If the folder can't be looked
  * up, it throws and deletes nothing: held recordings never fall back to the plain budget.
  * `held`: a folder was picked, so what was deleted had waited for it.
  */
@@ -389,7 +396,13 @@ export async function evictLiveRecordings(
     // the budget was lowered meanwhile), so it can never push the cap below 0 or eat into the space
     // held for the folder beyond that.
     const reserve = Math.min(activeBytes, budgetBytes);
-    const all = await listDirectory(await browserDirectory(), "browser");
+    const listed = await listDirectory(await browserDirectory(), "browser");
+    const evictedClips = await deleteOldestClips(
+      listed,
+      budgetBytes,
+      held ? HELD_FOR_FOLDER_BUDGETS : 1,
+    );
+    const all = listed.filter((rec) => !evictedClips.includes(rec.name));
     const total = all.reduce((sum, rec) => sum + rec.sizeBytes, 0);
     const cap = held ? await heldCap(budgetBytes, total, reserve) : budgetBytes - reserve;
     const recordings = all.filter((rec) => !isClip(rec.name)).sort(byStart);

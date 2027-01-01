@@ -16,7 +16,7 @@ export const MAX_CLIP_SEC = 300;
 /** A clip ends once it has this much data. Up to half of it can come from before the alert. */
 export const MAX_CLIP_BYTES = 256 * MIB;
 /** So a value that keeps crossing its limit doesn't replace every older clip. */
-export const MAX_CLIPS_PER_SESSION = 20;
+export const MAX_CLIPS_PER_CONNECTION = 20;
 const CHECK_INTERVAL_MS = 1000;
 /** For a server whose clock stands still: the clip ends after this much longer than it should. */
 const MAX_EXTRA_WAIT_MS = 30_000;
@@ -40,6 +40,8 @@ export type LiveClipResult =
   /** Part of another clip already, or past the limit, which was reported before */
   | { type: "covered" }
   | { type: "limit"; maxClips: number }
+  /** From before the history in memory: only a live recording can have it */
+  | { type: "tooOld" }
   | { type: "failed"; error: Error };
 
 type RawMessage = { data: Uint8Array; channel: RecorderChannel };
@@ -98,8 +100,12 @@ export class AlertClips {
     const atNs = toNanoSec(at);
     const startNs = atNs - secToNs(beforeSec);
     const endNs = atNs + secToNs(afterSec);
+    const nowNs = toNanoSec(this.#now());
     const open = this.#open;
-    if (open && atNs <= open.endNs) {
+    if (atNs > nowNs) {
+      return { type: "covered" }; // the clock was reset since; its clip ended then
+    }
+    if (open && atNs >= open.startNs && atNs <= open.endNs) {
       const maxEndNs = open.startNs + secToNs(MAX_CLIP_SEC);
       open.endNs = max(open.endNs, min(endNs, maxEndNs));
       return { type: "covered" };
@@ -107,13 +113,20 @@ export class AlertClips {
     if (this.#kept.some((kept) => atNs >= kept.startNs && atNs <= kept.endNs)) {
       return { type: "covered" };
     }
-    if (this.#clipCount >= MAX_CLIPS_PER_SESSION) {
-      const isFirst = this.#clipCount === MAX_CLIPS_PER_SESSION;
-      this.#clipCount = MAX_CLIPS_PER_SESSION + 1;
-      return isFirst ? { type: "limit", maxClips: MAX_CLIPS_PER_SESSION } : { type: "covered" };
+    if (atNs < toNanoSec(this.#history.startTime(this.#now()))) {
+      return { type: "tooOld" };
+    }
+    if (this.#clipCount >= MAX_CLIPS_PER_CONNECTION) {
+      const isFirst = this.#clipCount === MAX_CLIPS_PER_CONNECTION;
+      this.#clipCount = MAX_CLIPS_PER_CONNECTION + 1;
+      return isFirst ? { type: "limit", maxClips: MAX_CLIPS_PER_CONNECTION } : { type: "covered" };
+    }
+    this.#clipCount++;
+    if (open && atNs < open.startNs) {
+      // Seen while replaying the history: what there is of it goes to a clip beside the open one
+      return await this.#start({ startNs, endNs: min(endNs, nowNs), label });
     }
     this.#finish();
-    this.#clipCount++;
     return await this.#start({ startNs, endNs, label });
   }
 
@@ -141,11 +154,13 @@ export class AlertClips {
     this.#finish();
   }
 
-  /** The history starts anew, e.g. after the clock was reset or for another session. */
+  /**
+   * The history starts anew, e.g. after the clock was reset. The clips still count: a recording
+   * played in a loop resets the clock each time.
+   */
   public reset(): void {
     this.#finish();
     this.#kept = [];
-    this.#clipCount = 0;
   }
 
   async #start({
@@ -230,8 +245,11 @@ export class AlertClips {
         msg.publishTime ?? msg.receiveTime,
       );
     }
-    this.#open = clip;
-    this.#check();
+    if (endNs <= nowNs) {
+      this.#finish(clip);
+    } else {
+      this.#open = clip;
+    }
     return await clip.result.promise;
   }
 

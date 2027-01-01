@@ -163,6 +163,14 @@ describe("evictLiveRecordings", () => {
     expect(await evictClips(4)).toEqual([]);
   });
 
+  it("brings clips back to their share after the budget was lowered, before recordings go", async () => {
+    files.set("clip-2026-01-01T00-00-00-000-ab12-Low.mcap", 500);
+    files.set("clip-2026-01-04T00-00-00-000-ab12-Low.mcap", 100);
+    // 900 of recordings and 100 of clips fit 1000
+    expect((await evictLiveRecordings(1000)).deleted).toEqual([]);
+    expect(files.has("clip-2026-01-01T00-00-00-000-ab12-Low.mcap")).toBe(false);
+  });
+
   it("deletes the oldest clips past their number", async () => {
     for (let i = 0; i < MAX_CLIPS + 2; i++) {
       const second = String(i).padStart(2, "0");
