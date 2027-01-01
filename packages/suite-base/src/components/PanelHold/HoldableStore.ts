@@ -353,10 +353,8 @@ export class HoldableStore implements StoreApi<State> {
 
   /** The videos that go on with their next keyframe, as another panel already has the last frame */
   #getWaitingVideos(): string[] {
-    // While recordings are compared, a subscriber's id has the side at its end
-    const ids = [...this.#wanted.keys()];
-    return [...this.#base.getState().waitingForKeyframe].flatMap(([topic, waiting]) =>
-      [...waiting].some((waitingId) => ids.some((id) => waitingId.startsWith(id))) ? [topic] : [],
+    return [...this.#base.getState().waitingForKeyframe].flatMap(([topic, ids]) =>
+      [...ids].some((id) => this.#wanted.has(id)) ? [topic] : [],
     );
   }
 

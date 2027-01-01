@@ -3,6 +3,8 @@
 import { Time } from "@foxglove/rostime";
 
 import { MessageEvent } from "@digitalis/suite";
+import { createSideStore } from "@digitalis/suite-base/components/Compare/CompareContext";
+import { SideView } from "@digitalis/suite-base/components/Compare/sideView";
 import { createMessagePipelineStore } from "@digitalis/suite-base/components/MessagePipeline/store";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
@@ -310,6 +312,38 @@ describe("HoldableStore with a recording", () => {
     emit(4, [video(4, KEY, "/v2")]);
     expect(onResumed).toHaveBeenCalledTimes(1);
     expect(shown().messages).toEqual([3, 4]);
+  });
+
+  it("waits for the keyframe of its own side's video while recordings are compared", () => {
+    const { base, emit } = setup(RECORDING);
+    const prefixes = ["/a", "/b"];
+    const onResumed = vi.fn();
+    const [a, b] = prefixes.map(
+      (prefix) =>
+        new HoldableStore(createSideStore(base, new SideView(prefix, prefixes)), {
+          onResumed: () => onResumed(prefix),
+          onNeedsData: vi.fn(),
+        }),
+    ) as [HoldableStore, HoldableStore];
+    base
+      .getState()
+      .public.setSubscriptions("other panel", [{ topic: "/a/video" }, { topic: "/b/video" }]);
+    // Both sides' copies of a panel have the same id
+    for (const side of [a, b]) {
+      side.getState().public.setSubscriptions("panel", [{ topic: "/video" }]);
+    }
+    emit(1, [video(1, KEY, "/a/video"), video(1, KEY, "/b/video")]);
+    a.hold();
+    b.hold();
+    emit(2, [video(2, DELTA, "/a/video"), video(2, DELTA, "/b/video")]);
+    b.resume();
+    a.resume();
+    emit(3, [video(3, DELTA, "/a/video"), video(3, DELTA, "/b/video")]);
+    expect(onResumed).not.toHaveBeenCalled();
+    emit(4, [video(4, KEY, "/a/video")]);
+    expect(onResumed.mock.calls).toEqual([["/a"]]);
+    emit(5, [video(5, KEY, "/b/video")]);
+    expect(onResumed.mock.calls).toEqual([["/a"], ["/b"]]);
   });
 
   it("does not wait for a video that the panel no longer shows", () => {
