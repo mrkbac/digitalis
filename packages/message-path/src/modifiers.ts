@@ -397,6 +397,44 @@ export function isArrayReducer(part: MessagePathPart): boolean {
   return part.type === "modifier" && part.args.length === 0 && ARRAY_REDUCERS.includes(part.name);
 }
 
+/**
+ * Whether `part` is a call like `.length()` or `.max()` that makes one value of a list. After a
+ * slice it takes each value that it fits, else all of them, see `fitsEach`.
+ */
+export function isListFunction(part: MessagePathPart): part is MessagePathModifier {
+  return (
+    part.type === "modifier" &&
+    part.isCall === true &&
+    part.takesEach !== true &&
+    resultOfList(part, FLOAT64_STRUCTURE) != undefined
+  );
+}
+
+/** What `modifier` makes of a whole list of `element`, if that is one value */
+export function resultOfList(
+  modifier: Pick<MessagePathModifier, "name" | "args">,
+  element: MessagePathStructureItem,
+): MessagePathStructureItem | undefined {
+  const result = modifierResultStructure(modifier, {
+    structureType: "array",
+    next: element,
+    datatype: "",
+  });
+  return result?.structureType === "array" ? undefined : result;
+}
+
+/** Whether a list function takes `value` itself, e.g. `.length()` a text but not a number */
+export function fitsEach(modifier: MessagePathModifier, value: unknown): boolean {
+  return (
+    isArrayLike(value) ||
+    (typeof value === "string"
+      ? modifierResultStructure(modifier, STRING_STRUCTURE) != undefined
+      : typeof value === "object" &&
+        value != undefined &&
+        applyModifier(value, modifier) != undefined)
+  );
+}
+
 export const FLOAT64_STRUCTURE: MessagePathStructureItem = {
   structureType: "primitive",
   primitiveType: "float64",

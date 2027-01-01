@@ -143,6 +143,17 @@ export function isCondition(expression: MessagePathExpression): boolean {
   );
 }
 
+/** Whether a filter can be `expression`: a condition, or a function that is a truth test alone */
+export function isTest(expression: MessagePathExpression): boolean {
+  return (
+    isCondition(expression) ||
+    expression.kind === "call" ||
+    expression.kind === "path" ||
+    (expression.kind === "modified" &&
+      (expression.modifiers.length > 0 || isTest(expression.expression)))
+  );
+}
+
 const ARITHMETIC_OPERATORS: ReadonlySet<MessagePathBinaryOperator> = new Set([
   "+",
   "-",

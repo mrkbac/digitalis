@@ -318,6 +318,21 @@ describe("pointFilterMask", () => {
     "(v)>1",
     "@norm - x>1",
     "x + nope<9",
+    "v",
+    "(v)",
+    "v.abs()",
+    "nope",
+    "not v",
+    "not nope",
+    "not nope==1",
+    "not nope==null",
+    "not v==nope",
+    "not (nope==1 and v>1)",
+    "not (nope==1 or v>1)",
+    "not (v>1 and not (x<2 or nope))",
+    "x>0 or not x + nope<9",
+    "not (x + nope<9 and x>0)",
+    'not v=="1"',
     "(x > 1) == (y > 1)",
   ];
   const NUMBERS = [
@@ -523,7 +538,8 @@ describe("expressions in filters of other arrays", () => {
       messagePathValues(parseMessagePath(`/t.${name}[:]{${text}}.a`)!, { [name]: list });
     for (const name of ["points", "items"]) {
       expect(shown(name, "values.@max>1 or a==1")).toEqual([1, 2]);
-      expect(shown(name, "not values.@max>1")).toEqual([1]);
+      // An empty list has no largest value, which `not` doesn't change
+      expect(shown(name, "not values.@max>1")).toEqual([]);
       expect(shown(name, "a - 1<9 and ok==true")).toEqual([1]);
       // Numbers, texts and booleans never match each other, not even with !=
       expect(shown(name, "ok==1")).toEqual([]);
@@ -531,7 +547,7 @@ describe("expressions in filters of other arrays", () => {
       expect(shown(name, "a - 1<9 and name")).toEqual([1]);
       expect(shown(name, "nope - 1<9 or ok!=true")).toEqual([2]);
       expect(shown(name, "nope - 1<9 or ok!=1")).toEqual([]);
-      expect(shown(name, "not values.@max - 1>1")).toEqual([1]);
+      expect(shown(name, "not values.@max - 1>1")).toEqual([]);
       expect(shown(name, "values!=null and a - 1<9")).toEqual([1, 2]);
       expect(shown(name, "nope==null and a - 1<1")).toEqual([1]);
       expect(shown(name, "text>3 and a - 1<9")).toEqual([]);
@@ -665,7 +681,7 @@ describe("expressions as in other paths", () => {
     ["{t - points[:]{x>99}.t.@min != 0}", []],
     ["{(points[:]{x>99}.t).@min != null}", []],
     ["{(points[:]{x>99}.t).@min == null}", [5, 3, 4, 8]],
-    ["{not (t - points[:]{x>99}.t.@min != 0)}", [5, 3, 4, 8]],
+    ["{not (t - points[:]{x>99}.t.@min != 0)}", []],
     // What numbers alone can't tell
     ["{t>mean([3, 5])}", [5, 8]],
     ["{t == [x, 5].max()}", [5]],

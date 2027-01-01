@@ -49,6 +49,8 @@ import {
   MessagePathVariable,
   messageField,
   selectPoints,
+  withListFunctions,
+  withListValues,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
@@ -387,6 +389,7 @@ export function getMessagePathDataItems(
   const resolveTopicArg = topicArgs?.resolverFor(filledInPath, message.receiveTime);
   const receiveTime = message.recordedTime ?? message.receiveTime;
   const queriedData: MessagePathDataItem[] = [];
+  let parts = filledInPath.messagePath;
   // Traverse the message (via `value`) and the `messagePath` at the same time. Also keep track
   // of a `path` string that we should show in the tooltip of the point.
   function traverse(
@@ -395,7 +398,7 @@ export function getMessagePathDataItems(
     path: string,
     structureItem: MessagePathStructureItem | undefined,
   ) {
-    const pathItem = filledInPath.messagePath[pathIndex];
+    const pathItem = parts[pathIndex];
     if (!pathItem) {
       // If we're at the end of the `messagePath`, we're done! Just store the point, even if the
       // value itself is null/undefined (e.g. a message field explicitly set to null).
@@ -475,6 +478,8 @@ export function getMessagePathDataItems(
         // A filter after this names the element by itself
         const isFiltered = filledInPath.messagePath[pathIndex + 1]?.type === "filter";
         const { first, last } = sliceIndexRange(start, end, value.length);
+        const partsBefore = parts;
+        parts = withListValues(parts, pathIndex + 1, value);
         for (let index = first; index <= last; index++) {
           const element = value[index];
           if (element == undefined) {
@@ -486,6 +491,7 @@ export function getMessagePathDataItems(
             : (typicalFilter(element) ?? `[${start < 0 ? index - value.length : index}]`);
           traverse(element, pathIndex + 1, path + selector, next);
         }
+        parts = partsBefore;
         return;
       }
       case "filter":
@@ -507,16 +513,19 @@ export function getMessagePathDataItems(
   }
   // An expression is always the first part, followed only by modifiers. Kept apart from
   // `traverse` so plain paths keep their speed.
-  const [first, ...modifiers] = filledInPath.messagePath;
+  const calculated = withListFunctions(filledInPath);
+  const [first, ...modifiers] = calculated.messagePath;
   if (first?.type === "expression") {
+    const isWhole = calculated !== filledInPath;
+    const text = isWhole ? stringifyMessagePath(filledInPath) : first.repr;
     const suffix = modifiers.map(stringifyMessagePathPart).join("");
     forEachExpressionValue(
-      filledInPath,
+      calculated,
       message.message,
       resolveTopicArg,
       receiveTime,
       (value, index) => {
-        const path = index == undefined ? first.repr : `(${first.repr})[${index}]`;
+        const path = index == undefined ? text : `(${text})[${index}]`;
         queriedData.push({ value, path: path + suffix, constantName: undefined });
       },
     );

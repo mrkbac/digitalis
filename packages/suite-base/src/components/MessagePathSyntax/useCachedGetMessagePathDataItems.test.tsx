@@ -980,6 +980,15 @@ describe("getMessagePathDataItems without a schema", () => {
     }
   });
 
+  it("takes all values of a slice, and the whole list in a filter", () => {
+    expect(itemsOf("/foo.items[:]{v>1}.length()")).toEqual([
+      { value: 1, path: "/foo.items[:]{v>1}.length()", constantName: undefined },
+    ]);
+    expect(itemsOf("/foo.items[:]{v==v.max()}.v")).toEqual([
+      { value: 2, path: "/foo.items[:]{v==v.max()}.v", constantName: undefined },
+    ]);
+  });
+
   it("reads no characters or fields of a string", () => {
     expect(itemsOf("/foo.name[:]")).toEqual([]);
     expect(itemsOf("/foo.name.length")).toEqual([]);

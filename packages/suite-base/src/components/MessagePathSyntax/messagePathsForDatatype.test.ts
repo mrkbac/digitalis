@@ -652,6 +652,45 @@ describe("traverseStructure", () => {
       });
     }
   });
+  it("lets functions of a list take all values of a slice, and filters the whole list", () => {
+    const structure = messagePathStructures(
+      new Map([
+        ["msg", { definitions: [{ name: "items", type: "item", isArray: true, isComplex: true }] }],
+        [
+          "item",
+          {
+            definitions: [
+              { name: "x", type: "float64" },
+              { name: "name", type: "string" },
+              { name: "sizes", type: "float64", isArray: true },
+            ],
+          },
+        ],
+      ]),
+    ).msg;
+    const check = (path: string) => {
+      const { valid, structureItem } = traverseStructure(
+        structure,
+        parseMessagePath(path)!.messagePath,
+      );
+      return valid && structureItem?.structureType === "primitive" && structureItem.primitiveType;
+    };
+    expect(check("/t.items[:].length()")).toBe("float64");
+    expect(check("/t.items[:]{x>1}.x.max()")).toBe("float64");
+    expect(check("/t.items[:].name.length()")).toBe("float64");
+    expect(check("/t.items[:].x.diff()")).toBe(false);
+    expect(check("/t.items[0].x.max()")).toBe(false);
+    expect(check("/t.items[:]{x==x.max()}.name")).toBe("string");
+    expect(check("/t.items[:]{x.max()==1}{x - (x * 2).max()<1}.name")).toBe("string");
+    expect(check("/t.items[:]{sizes.max()==1}.name")).toBe("string");
+    expect(check("/t.items[:]{sizes.max() - 1==1}.name")).toBe("string");
+    expect(check("/t.items[:]{name}.name")).toBe("string");
+    expect(check("/t.items[:]{nope}.name")).toBe(false);
+    expect(check("/t.items[:]{name==name.max()}.name")).toBe(false);
+    expect(check("/t{items[:].x.max()>1}.items[0].name")).toBe("string");
+    expect(check("/t.items[:]{x - 1}.name")).toBe(false);
+  });
+
   it("changes the frame only of positions in messages that tell theirs", () => {
     const types = messagePathStructures(
       new Map([

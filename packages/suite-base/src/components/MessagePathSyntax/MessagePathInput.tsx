@@ -36,6 +36,7 @@ import {
   messagePathSyntaxError,
   modifierSuggestions,
   PrimitiveType,
+  resultOfList,
   STREAM_MODIFIERS,
   withWorkingFix,
 } from "@digitalis/message-path";
@@ -69,6 +70,7 @@ import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 import { HighlightedMessagePath } from "./HighlightedMessagePath";
 import { ModifierSuggestion } from "./ModifierSuggestion";
 import {
+  givesSeveral,
   hasFrame,
   modifierFix,
   traversalProblem,
@@ -306,10 +308,27 @@ export function getModifierNameAutocomplete(
     return undefined;
   }
   return {
-    autocompleteItems: functionSuggestions(structureItem, { supportsStreamModifiers, frames }),
+    autocompleteItems: [
+      ...functionSuggestions(structureItem, { supportsStreamModifiers, frames }),
+      // Those of all values of a slice, which don't fit each of them
+      ...(givesSeveral(structure, before.messagePath) ? listFunctions(structureItem) : []),
+    ],
     autocompleteFilterText,
     autocompleteRange,
   };
+}
+
+/** Functions like `mean()` for the list of such values, but not for one of them */
+function listFunctions(item: MessagePathStructureItem): string[] {
+  const list: MessagePathStructureItem = { structureType: "array", next: item, datatype: "" };
+  return modifierSuggestions(list, { streamModifiers: false }).filter((suggestion) => {
+    const modifier = { name: suggestion.split("(")[0]!, args: [] };
+    return (
+      suggestion.endsWith("()") &&
+      resultOfList(modifier, item) != undefined &&
+      modifierResultStructure(modifier, item) == undefined
+    );
+  });
 }
 
 function functionSuggestions(

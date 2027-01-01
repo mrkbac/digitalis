@@ -198,7 +198,7 @@ describe("point filter", () => {
   it("keeps the last valid filter while another one is typed", () => {
     const { play, setFilter, visible, errors } = setup({ pointFilter: "{intensity>10}" });
     play(1);
-    for (const text of ["{intensity>}", "{intens>10}", "{intensity}", "nonsense", "{z>TOP}"]) {
+    for (const text of ["{intensity>}", "{intens>10}", "{intensity - 1}", "nonsense", "{z>TOP}"]) {
       setFilter(text);
       expect(visible()).toEqual([1, 2, 3]);
     }

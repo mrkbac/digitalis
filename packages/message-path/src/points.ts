@@ -4,12 +4,14 @@
 // e.g. `/lidar.points[:]{intensity>10}.z`, without unpacking them: a filter becomes one bit per
 // point, computed a column at a time.
 
-import { conditionMatches, evaluateExpression } from "./expression"; // eslint-disable-line import/no-cycle
+import { conditionTruth, evaluateExpression } from "./expression"; // eslint-disable-line import/no-cycle
 import {
   comparedValue,
-  comparisonsMatch,
+  comparisonsTruth,
   compareValues,
   filterComparisons,
+  isBareField,
+  nullTruth,
   onlyModifiers,
 } from "./filterMatches";
 import type { FrameTarget } from "./frames";
@@ -25,7 +27,7 @@ import {
   modifierTarget,
   numberFunction,
 } from "./modifiers";
-import { expressionNodes, expressionPaths, isCondition } from "./parseMessagePath";
+import { expressionNodes, expressionPaths, isCondition, isTest } from "./parseMessagePath";
 import type {
   MessagePathExpression,
   MessagePathFilter,
@@ -1100,6 +1102,10 @@ const constantNumber =
 
 const NO_NUMBER = constantNumber(NaN);
 
+// eslint-disable-next-line @digitalis/no-boolean-parameters
+const constantTruth = (value: boolean | undefined): FillBlock =>
+  value == undefined ? NO_NUMBER : constantNumber(Number(value));
+
 /** One number for all points: `value` after `modifiers` */
 function constantOf(value: unknown, modifiers: readonly MessagePathModifier[]): FillBlock {
   let result = value;
@@ -1248,7 +1254,7 @@ function isOfOnePoint(node: MessagePathExpression): boolean {
 function eachPointNumbers(layout: PointLayout, node: MessagePathExpression): FillBlock {
   const numberOf = (point: unknown) => {
     const value = isCondition(node)
-      ? conditionMatches(node, point)
+      ? conditionTruth(node, point)
       : evaluateExpression(node, "", point);
     return typeof value === "boolean" ? Number(value) : (toNumber(value) ?? NaN);
   };
@@ -1311,13 +1317,13 @@ function expressionNumbers(
     case "binary": {
       const { op, left, right } = node;
       const isArithmetic = !isCondition(node);
-      // A comparison with a variable that is not set is never true
+      // A comparison with a variable that is not set has no result
       const isUnset = [...expressionNodes(left), ...expressionNodes(right)].some(
         // eslint-disable-next-line @digitalis/strict-equality
         (each) => each.kind === "literal" && each.value === undefined,
       );
       if (!isArithmetic && op !== "and" && op !== "or" && isUnset) {
-        return constantNumber(0);
+        return NO_NUMBER;
       }
       const [a, b] = [withoutGroup(left), withoutGroup(right)];
       const fillLeft = expressionNumbers(layout, left, frames);
@@ -1327,16 +1333,16 @@ function expressionNumbers(
         each.kind === "literal" && each.value === null;
       if (!isArithmetic && (isNull(a) || isNull(b))) {
         // Every point has all fields of its cloud
-        const isMissing = (isNull(a) ? fillRight : fillLeft) === NO_NUMBER;
-        return constantNumber(Number(op === "==" ? isMissing : op === "!=" && !isMissing));
+        const value = (isNull(a) ? fillRight : fillLeft) === NO_NUMBER ? undefined : 0;
+        return constantTruth(nullTruth(op, value));
       }
       if (op !== "and" && op !== "or") {
         if (a.kind === "literal" && b.kind === "literal" && !isArithmetic) {
           // Not as numbers, because they can be texts, like a variable
-          return constantNumber(Number(compareValues(op, a.value, b.value) === true));
+          return constantTruth(compareValues(op, a.value, b.value));
         }
         if (fillLeft === NO_NUMBER || fillRight === NO_NUMBER) {
-          return isArithmetic ? NO_NUMBER : constantNumber(0);
+          return NO_NUMBER;
         }
       }
       const numbers = new Float64Array(BLOCK);
@@ -1447,28 +1453,28 @@ function partNumbers(
   );
 }
 
-/** The points for which `node` is true */
+/** The points for which `node` is `wanted`: neither true nor false where there is no value */
 function expressionMask(
   layout: PointLayout,
   node: MessagePathExpression,
   frames: PointFrames | undefined,
+  wanted: Wanted,
 ): PointMask {
   const { count } = layout;
   const inner = withoutGroup(node);
   if (inner.kind === "unary" && inner.op === "not") {
-    return invertMask(expressionMask(layout, inner.operand, frames), count);
+    return expressionMask(layout, inner.operand, frames, opposite(wanted));
   }
   if (inner.kind === "binary" && (inner.op === "and" || inner.op === "or")) {
-    const [left, right] = [inner.left, inner.right].map((each) =>
-      expressionMask(layout, each, frames),
+    return combinedMask(
+      inner.op,
+      [inner.left, inner.right].map((each) => expressionMask(layout, each, frames, wanted)),
+      wanted,
     );
-    return inner.op === "and"
-      ? andPointMasks(left!, right!)
-      : left!.map((word, i) => word | right![i]!);
   }
   const comparison = fieldComparison(inner);
   if (comparison) {
-    return pointFilterMask(layout, comparison, frames);
+    return pointFilterMask(layout, comparison, frames, wanted);
   }
   const fill = expressionNumbers(layout, inner, frames);
   const mask = newPointMask(count);
@@ -1477,119 +1483,130 @@ function expressionMask(
     const size = Math.min(BLOCK, count - first);
     fill(first, size, block);
     for (let i = 0; i < size; i++) {
-      block[i] = isTrue(block[i]!);
+      const x = block[i]!;
+      block[i] = wanted === "true" ? isTrue(x) : Number(x === 0);
     }
     maskValues(block, first, size, 1, 1, mask);
   }
   return mask;
 }
 
+/**
+ * Which points a mask has: those for which a filter is true, or false, as for `not`. Points for
+ * which it is neither, because there is nothing to compare, are in none of the two.
+ */
+export type Wanted = "true" | "false";
+
+export const opposite = (wanted: Wanted): Wanted => (wanted === "true" ? "false" : "true");
+
+/** `a and b` is true if both are, and false if one of them is; `or` the other way around */
+export const needsBoth = (op: "and" | "or", wanted: Wanted): boolean =>
+  (op === "and") === (wanted === "true");
+
+/** The masks of the operands of `op` in one, each for the same `wanted` */
+function combinedMask(
+  op: "and" | "or",
+  [first, ...others]: readonly PointMask[],
+  wanted: Wanted,
+): PointMask {
+  const isBoth = needsBoth(op, wanted);
+  const result = first!;
+  for (const mask of others) {
+    for (let i = 0; i < result.length; i++) {
+      result[i] = isBoth ? result[i]! & mask[i]! : result[i]! | mask[i]!;
+    }
+  }
+  return result;
+}
+
 /** Tests each point as an object, for what the fast ways don't know */
-function slowMask(layout: PointLayout, filter: MessagePathFilter): PointMask {
+function slowMask(layout: PointLayout, filter: MessagePathFilter, wanted: Wanted): PointMask {
   const mask = newPointMask(layout.count);
   for (let i = 0; i < layout.count; i++) {
-    if (comparisonsMatch(filter, pointAt(layout, i))) {
+    if (comparisonsTruth(filter, pointAt(layout, i)) === (wanted === "true")) {
       mask[i >>> 5]! |= 1 << (i & 31);
     }
   }
   return mask;
 }
 
-/** A bare field in `not`, `and` or `or`: true when set and not 0 or NaN */
+/** A bare field: true when set and not 0 or NaN */
 const TRUTH: FilterRange = { lo: 0, hi: 0, isInverted: true };
 
-function truthMask(
-  layout: PointLayout,
-  filter: MessagePathFilter,
-  frames: PointFrames | undefined,
-): PointMask {
-  if (comparisonInFrame(filter) || filter.modifiers?.some(isArrayReducer) === true) {
-    // A number is true unless it is 0 or NaN, which is not equal to anything
-    const isZero = pointFilterMask(layout, { ...filter, operator: "==", value: 0 }, frames);
-    const isAny = pointFilterMask(layout, { ...filter, operator: ">=", value: -Infinity }, frames);
-    return isAny.map((word, i) => word & ~isZero[i]!);
-  }
+function truthMask(layout: PointLayout, filter: MessagePathFilter, wanted: Wanted): PointMask {
   const column = filter.path.length === 1 ? layout.columns.get(filter.path[0]!) : undefined;
-  if (column && !filter.modifiers) {
-    const isNotZero = columnMask(layout, column, TRUTH);
-    const isNumber = columnMask(layout, column, { lo: -Infinity, hi: Infinity, isInverted: false });
-    return isNotZero.map((word, i) => word & isNumber[i]!);
+  if (!column || filter.modifiers) {
+    return slowMask(layout, filter, wanted);
   }
-  // `not not x` has the truth of `x`
-  const not = (operand: MessagePathFilter): MessagePathFilter => ({
-    ...filter,
-    modifiers: undefined,
-    path: [],
-    logic: { op: "not", operands: [operand] },
-  });
-  return slowMask(layout, not(not(filter)));
+  const isNotZero = columnMask(layout, column, TRUTH);
+  const isNumber = columnMask(layout, column, { lo: -Infinity, hi: Infinity, isInverted: false });
+  const mask = andPointMasks(isNotZero, isNumber);
+  return wanted === "true" ? mask : invertMask(mask, layout.count);
 }
 
 /**
  * The points `filter` matches, the same as `filterMatches` for each point as an object, except that
  * an expression can use all of them, as in `(t).@min`. Variables
- * must be filled in. A comparison in a frame that is not in `frames` has no value to compare.
+ * must be filled in. A comparison in a frame that is not in `frames` has no value to compare. For
+ * `wanted` "false", the points for which it is false, which are not all others.
  */
 export function pointFilterMask(
   layout: PointLayout,
   filter: MessagePathFilter,
   frames?: PointFrames,
+  wanted: Wanted = "true",
 ): PointMask {
   const { count } = layout;
   const { logic, path, modifiers = [], expression } = filter;
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
+  const allIf = (truth: boolean | undefined) =>
+    truth === (wanted === "true")
+      ? trimMask(newPointMask(count).fill(0xffffffff), count)
+      : newPointMask(count);
   if (expression) {
-    return isCondition(expression)
-      ? expressionMask(layout, expression, frames)
+    return isTest(expression)
+      ? expressionMask(layout, expression, frames, wanted)
       : newPointMask(count);
   }
   const inFrame = comparisonInFrame(filter);
   if (inFrame) {
     const rows = rowsToFrame(inFrame, frames);
     const placed = rows ? layoutInFrame(layout, rows) : { ...layout, columns: new Map() };
-    return pointFilterMask(placed, inFrame.comparison);
+    return pointFilterMask(placed, inFrame.comparison, undefined, wanted);
   }
   if (logic) {
-    const isTruthTest = (operand: MessagePathFilter) =>
-      operand.logic == undefined && operand.operator == undefined;
+    const operandsWanted = logic.op === "not" ? opposite(wanted) : wanted;
     const masks = logic.operands.map((operand) =>
-      isTruthTest(operand)
-        ? truthMask(layout, operand, frames)
-        : pointFilterMask(layout, operand, frames),
+      pointFilterMask(layout, operand, frames, operandsWanted),
     );
-    const result = masks[0]!;
-    if (logic.op === "not") {
-      return invertMask(result, count);
-    }
-    for (const mask of masks.slice(1)) {
-      for (let i = 0; i < result.length; i++) {
-        result[i] = logic.op === "and" ? result[i]! & mask[i]! : result[i]! | mask[i]!;
-      }
-    }
-    return result;
+    return logic.op === "not" ? masks[0]! : combinedMask(logic.op, masks, wanted);
   }
   // The same for every point: an unfinished filter, or one of a field the cloud does not have
   // eslint-disable-next-line @digitalis/strict-equality
   const isIncomplete = filter.value === undefined || filter.isEnum === true;
+  const isBare = isBareField(filter);
   const isMissing = path.length > 0 && !(path.length === 1 && layout.columns.has(path[0]!));
-  if (isIncomplete || isMissing || count === 0) {
-    const mask = newPointMask(count);
-    return comparisonsMatch(filter, {}) ? trimMask(mask.fill(0xffffffff), count) : mask;
+  if ((isIncomplete && !isBare) || isMissing || count === 0) {
+    return allIf(comparisonsTruth(filter, {}));
   }
   if (modifiers.some(isArrayReducer)) {
     // One number for all points, like `t.@min`, or none
     const [value = NaN] = pointNumbers(layout, filter, { count: 1 });
     const all = { ...filter, path: ["value"], modifiers: undefined };
-    const isMatch = comparisonsMatch(all, { value: Number.isNaN(value) ? undefined : value });
-    return isMatch ? trimMask(newPointMask(count).fill(0xffffffff), count) : newPointMask(count);
+    return allIf(comparisonsTruth(all, { value: Number.isNaN(value) ? undefined : value }));
+  }
+  if (isBare) {
+    return truthMask(layout, filter, wanted);
   }
   const range = filterRange(filter);
   const column =
     modifiers.length === 0 && path.length === 1 ? layout.columns.get(path[0]!) : undefined;
   if (!range) {
-    return slowMask(layout, filter);
+    return slowMask(layout, filter, wanted);
   }
+  const wantedRange = wanted === "true" ? range : { ...range, isInverted: !range.isInverted };
   if (column) {
-    return columnMask(layout, column, range);
+    return columnMask(layout, column, wantedRange);
   }
   const [norm, ...others] = modifiers;
   const isDistance =
@@ -1598,13 +1615,13 @@ export function pointFilterMask(
     norm?.type === "modifier" &&
     norm.args.length === 0 &&
     isNorm(norm);
-  const distances = isDistance ? distanceMask(layout, range) : undefined;
+  const distances = isDistance ? distanceMask(layout, wantedRange) : undefined;
   if (distances) {
     return distances;
   }
   const fill = comparedNumbers(layout, path, modifiers);
   if (!fill) {
-    return slowMask(layout, filter);
+    return slowMask(layout, filter, wanted);
   }
   const mask = newPointMask(count);
   const block = new Float64Array(BLOCK);
@@ -1613,7 +1630,7 @@ export function pointFilterMask(
     fill(first, size, block);
     maskValues(block, first, size, range.lo, range.hi, mask);
   }
-  return range.isInverted ? invertMask(mask, count) : mask;
+  return wantedRange.isInverted ? invertMask(mask, count) : mask;
 }
 
 /** The points in both masks, written to `mask` */

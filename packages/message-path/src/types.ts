@@ -144,6 +144,11 @@ export type MessagePathModifier = {
    * `(/a.b[:] * 2).max()` takes each value, as in FoxQL, and `(/a.b[:] * 2).@max` all of them.
    */
   isCall?: true;
+  /**
+   * After a slice, takes each value although it could take all, like `.length()` of texts. Set when
+   * the schema is known; else the values tell.
+   */
+  takesEach?: true;
   name: string;
   args: readonly MessagePathModifierArg[];
   /** Original spelling without the `.` or `.@` before it, e.g. `mul(2)` */

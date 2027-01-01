@@ -6,6 +6,7 @@ import {
   filterComparisons,
   filterOfExpression,
   filterToExpression,
+  isListFunction,
   mapExpression,
   mapFilterComparisons,
   MessagePath,
@@ -14,6 +15,7 @@ import {
   MessagePathProblem,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
+  modifierResultStructure,
 } from "@digitalis/message-path";
 import { closestName } from "@digitalis/suite-base/util/closestName";
 import { enumValuesByDatatypeAndField, SHARED_VALUE } from "@digitalis/suite-base/util/enums";
@@ -137,7 +139,7 @@ function resolveFilter(
 
 /**
  * Replace bare enum names in filters, like `{status==MOVING}`, with the constant values from the
- * topic's schema.
+ * topic's schema, and mark functions that take each value of a slice, like `.length()` of texts.
  */
 export function resolveEnumNamesInPath(
   path: MessagePath,
@@ -159,7 +161,7 @@ export function resolveEnumNamesInPath(
     };
   }
   const messagePath = path.messagePath;
-  if (!hasEnumNames(messagePath)) {
+  if (!hasEnumNames(messagePath) && !messagePath.some(isListFunction)) {
     return path;
   }
   const structure = schemaName != undefined ? structures[schemaName] : undefined;
@@ -182,7 +184,7 @@ function resolveParts(
   enumValues: EnumValues,
 ): MessagePathPart[] {
   let item = structure;
-  return parts.map((part) => {
+  return parts.map((part): MessagePathPart => {
     switch (part.type) {
       case "name":
         item = item?.structureType === "message" ? item.nextByName[part.name] : undefined;
@@ -190,7 +192,11 @@ function resolveParts(
       case "slice":
         item = item?.structureType === "array" ? item.next : undefined;
         break;
-      case "modifier":
+      case "modifier": {
+        const isOfEach = item != undefined && modifierResultStructure(part, item) != undefined;
+        item = undefined;
+        return isOfEach && isListFunction(part) ? { ...part, takesEach: true } : part;
+      }
       case "expression":
         // The schema does not describe modifier results
         item = undefined;

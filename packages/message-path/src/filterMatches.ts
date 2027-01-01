@@ -86,47 +86,70 @@ export function comparedValue(
   return current;
 }
 
-/** Like `filterMatches`, for a filter of comparisons alone, without an expression */
-export function comparisonsMatch(
+/** Whether `filter` is a field alone, like `{on}`: true when set and not false, 0 or empty */
+export function isBareField({
+  path,
+  modifiers,
+  logic,
+  operator,
+  expression,
+}: MessagePathFilter): boolean {
+  return (
+    !logic && !expression && operator == undefined && (path.length > 0 || modifiers != undefined)
+  );
+}
+
+/** `and` or `or`: one side can decide without the other, which is undefined if not known */
+export function combineTruths(
+  op: "and" | "or",
+  truths: readonly (boolean | undefined)[],
+): boolean | undefined {
+  const deciding = op === "or";
+  return truths.includes(deciding) ? deciding : truths.includes(undefined) ? undefined : !deciding;
+}
+
+/**
+ * Whether a filter of comparisons alone, without an expression, is true for `value`. Undefined if
+ * something is missing to tell, which `not` leaves as it is.
+ */
+export function comparisonsTruth(
   filter: MessagePathFilter,
   value: unknown,
   getField: GetField = ownField,
-): boolean {
+): boolean | undefined {
   const { logic } = filter;
   if (logic) {
-    const results = logic.operands.map((operand) =>
-      // A bare field combined with `not`, `and` or `or` is true when set and not false, 0 or empty
-      operand.logic == undefined && operand.operator == undefined
-        ? Boolean(comparedValue(operand, value, getField))
-        : comparisonsMatch(operand, value, getField),
-    );
-    return logic.op === "not"
-      ? results[0] !== true
-      : logic.op === "and"
-        ? results.every(Boolean)
-        : results.some(Boolean);
+    const truths = logic.operands.map((operand) => comparisonsTruth(operand, value, getField));
+    if (logic.op !== "not") {
+      return combineTruths(logic.op, truths);
+    }
+    return truths[0] == undefined ? undefined : !truths[0];
+  }
+  if (isBareField(filter)) {
+    const field = comparedValue(filter, value, getField);
+    return field == undefined ? undefined : Boolean(field);
   }
   if (isFilterVariable(filter.value)) {
     throw new Error("filterMatches only works on paths where global variables have been filled in");
   }
   // Unresolved enum names match nothing, see `resolveEnumFilter`
   // eslint-disable-next-line @digitalis/strict-equality
-  if (filter.value === undefined || filter.isEnum === true) {
-    return false;
+  if (filter.value === undefined || filter.isEnum === true || filter.operator == undefined) {
+    return undefined;
   }
   const currentValue = comparedValue(filter, value, getField);
   // eslint-disable-next-line @digitalis/strict-equality
   if (filter.value === null) {
-    return filter.operator === "=="
-      ? currentValue == undefined
-      : filter.operator === "!=" && currentValue != undefined;
+    return nullTruth(filter.operator, currentValue);
   }
+  return currentValue == undefined
+    ? undefined
+    : compareValues(filter.operator, currentValue, filter.value);
+}
 
-  return (
-    currentValue != undefined &&
-    filter.operator != undefined &&
-    compareValues(filter.operator, currentValue, filter.value) === true
-  );
+/** Whether `value` is missing (`== null`) or present (`!= null`); nothing else compares with null */
+export function nullTruth(op: string, value: unknown): boolean | undefined {
+  return op === "==" ? value == undefined : op === "!=" ? value != undefined : undefined;
 }
 
 /** A boolean, or a number that is true when not 0; anything else has no truth value */
