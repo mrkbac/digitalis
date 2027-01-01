@@ -22,6 +22,14 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "See when a topic has messages",
+      intro: "In MCAP and bag recordings, the timeline gets thin where the topic has none.",
+      steps: [
+        "Click an image or a panel that shows one topic.",
+        "Point at a thin part of the timeline to see how long the gap is.",
+      ],
+    },
+    {
       title: "Step from one state change to the next",
       steps: [
         "Click a **State Transitions** panel that shows the state.",

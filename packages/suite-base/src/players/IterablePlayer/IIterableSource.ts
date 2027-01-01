@@ -8,6 +8,10 @@
 import { Time } from "@foxglove/rostime";
 
 import { Immutable, Metadata } from "@digitalis/suite";
+import type {
+  CoverageSpan,
+  TopicCoverageArgs,
+} from "@digitalis/suite-base/players/IterablePlayer/shared/topicCoverage";
 import {
   MessageEvent,
   PlayerAlert,
@@ -228,6 +232,12 @@ export interface IIterableSource<MessageType = unknown> {
    * it won't grow any more. Callers call it again after each update.
    */
   waitForUpdate?: () => Promise<Initialization | undefined>;
+
+  /**
+   * Optional: when a topic has messages, found without reading the messages themselves. Undefined
+   * if the recording doesn't tell, e.g. as it has no index.
+   */
+  getTopicCoverage?: (args: TopicCoverageArgs) => Promise<CoverageSpan[] | undefined>;
 
   getStart?: () => Time | undefined;
 

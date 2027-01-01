@@ -49,6 +49,7 @@ import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { ContextInternal } from "./index";
 import { MessagePipelineInternalState, MessagePipelineStateAction, reducer } from "./store";
+import type { MessagePipelineContext } from "./types";
 
 const NO_DATATYPES = new Map();
 
@@ -77,6 +78,7 @@ export type MockMessagePipelineProps = {
   pausePlayback?: () => void;
   seekPlayback?: (arg0: Time) => void;
   setCompareOffsets?: (offsetsSec: readonly number[], request: number) => void;
+  getTopicCoverage?: MessagePipelineContext["getTopicCoverage"];
   currentTime?: Time;
   startTime?: Time;
   endTime?: Time;
@@ -187,6 +189,7 @@ function getPublicState(
       props.capabilities?.includes(PLAYER_CAPABILITIES.setSpeed) === true ? noop : undefined,
     seekPlayback: props.seekPlayback,
     setCompareOffsets: props.setCompareOffsets,
+    getTopicCoverage: props.getTopicCoverage,
     getMetadata: () => {
       const mockMetadata: ReadonlyArray<Readonly<Metadata>> = [
         {

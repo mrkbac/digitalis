@@ -8,8 +8,9 @@
 import { Time, fromNanoSec, toNanoSec, toRFC3339String, compare } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
+import { filterMap } from "@digitalis/den/collection";
 import Logger from "@digitalis/log";
-import { type McapIndexedReader, McapTypes } from "@digitalis/mcap-core";
+import { type McapIndexedReader, McapTypes, messageIndexRange } from "@digitalis/mcap-core";
 import { ParsedChannel, parseChannel } from "@digitalis/mcap-support";
 import { Metadata } from "@digitalis/suite";
 import {
@@ -21,6 +22,12 @@ import {
   SKIM_TAIL_NS,
   TopicWithDecodingInfo,
 } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import {
+  type CoverageSpan,
+  type TopicCoverageArgs,
+  joinSpans,
+  spansOfTimes,
+} from "@digitalis/suite-base/players/IterablePlayer/shared/topicCoverage";
 import {
   MessageEvent,
   PlayerAlert,
@@ -67,6 +74,16 @@ type ReadMessagesArgs = Omit<
 > & { readOptions?: ReadOptions; abort?: AbortSignal; single?: boolean };
 
 const FULL_READ_OPTIONS: ReadOptions = { background: true };
+
+// Most message indexes read to show when a topic has messages; the rest goes by chunk
+const MAX_COVERAGE_READS = 4096;
+const COVERAGE_READ_CONCURRENCY = 4;
+// Chunks of a remote file worth a request: this many times longer than what matters, or than usual
+const REMOTE_LONG_FACTOR = 10;
+const UNUSUAL_FACTOR = 3;
+const MAX_REMOTE_COVERAGE_READS = 256;
+
+const nanoSecToSec = (time: bigint) => Number(time) / 1e9;
 
 // Alerts from rebuilding the index mid-read; not a real channel id (those are uint16)
 const RECOVERY_CONNECTION_ID = -1;
@@ -557,6 +574,82 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     for (const [name, datatype] of parsedChannel.datatypes) {
       index.datatypes.set(name, datatype);
     }
+  }
+
+  /**
+   * The index at the end of the file says which chunks have the topic. Only for chunks longer than
+   * what matters, their (small) message index is read for the exact times; never the messages.
+   */
+  public async getTopicCoverage({
+    topic,
+    resolution,
+  }: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    const reader = this.#reader;
+    const chunks = reader.chunkIndexes;
+    // Nothing tells which topics such a chunk has
+    if (chunks.some((chunk) => chunk.messageIndexOffsets.size === 0 && chunk.chunkLength > 0n)) {
+      return undefined;
+    }
+    const channelIds = [...this.#channelInfoById.values()].flatMap(({ channel }) =>
+      channel.topic === topic ? [channel.id] : [],
+    );
+    const durationOf = ({ messageStartTime, messageEndTime }: McapTypes.ChunkIndex) =>
+      nanoSecToSec(messageEndTime - messageStartTime);
+    const withTopic = chunks
+      .flatMap((chunk) =>
+        channelIds.flatMap((channelId) =>
+          chunk.messageIndexOffsets.has(channelId)
+            ? [{ chunk, channelId, duration: durationOf(chunk) }]
+            : [],
+        ),
+      )
+      .sort((a, b) => b.duration - a.duration);
+    // A remote file is one request per chunk, so there only for chunks that are long by any measure
+    // or longer than usual: where a busy topic pauses, a chunk takes longer to fill
+    const isRemote = this.#prefetch != undefined;
+    const usual = withTopic[Math.floor(withTopic.length / 2)]?.duration ?? 0;
+    const exactAbove = isRemote
+      ? Math.min(REMOTE_LONG_FACTOR * resolution, Math.max(resolution, UNUSUAL_FACTOR * usual))
+      : resolution;
+    const firstShort = withTopic.findIndex(({ duration }) => duration <= exactAbove);
+    const exactCount = Math.min(
+      firstShort < 0 ? withTopic.length : firstShort,
+      isRemote ? MAX_REMOTE_COVERAGE_READS : MAX_COVERAGE_READS,
+    );
+    const exact = withTopic.slice(0, exactCount);
+    const rough = withTopic.slice(exactCount).map(({ chunk }) => chunk);
+
+    const spans: CoverageSpan[] = [];
+    for (const batch of _.chunk(exact, COVERAGE_READ_CONCURRENCY)) {
+      // Small exact requests, next to the connection that playback streams from
+      this.#prefetch?.(
+        filterMap(batch, ({ chunk, channelId }) => messageIndexRange(chunk, channelId)),
+        { skim: false },
+      );
+      await Promise.all(
+        batch.map(async ({ chunk, channelId }) => {
+          const times = await reader.readLogTimes(chunk, channelId, FULL_READ_OPTIONS);
+          if (times) {
+            spans.push(...spansOfTimes(Array.from(times, nanoSecToSec), resolution));
+          } else {
+            rough.push(chunk);
+          }
+        }),
+      );
+    }
+
+    // The rest of the topic's messages are in the other chunks, about as many in each
+    const counts = reader.statistics?.channelMessageCounts;
+    const total = _.sumBy(channelIds, (id) => Number(counts?.get(id) ?? 0n));
+    const perChunk = Math.max(1, (total - _.sumBy(spans, ({ count }) => count)) / rough.length);
+    for (const { messageStartTime, messageEndTime } of rough) {
+      spans.push({
+        start: nanoSecToSec(messageStartTime),
+        end: nanoSecToSec(messageEndTime),
+        count: perChunk,
+      });
+    }
+    return joinSpans(spans, resolution);
   }
 
   public async *messageIterator(

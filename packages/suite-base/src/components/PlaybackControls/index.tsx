@@ -389,7 +389,7 @@ export default function PlaybackControls({
       )}
       <div className={classes.root}>
         <div className={classes.scrubberWrapper}>
-          <Scrubber onSeek={seekInCut} />
+          <Scrubber onSeek={seekInCut} topic={stepSource.topic} />
         </div>
         {exportSource && narrow && cutActive && <TrimBar />}
         <Stack direction="row" alignItems="center" flex={1} gap={narrow ? 0.5 : 1}>

@@ -8,10 +8,17 @@
 import { Bag, Filelike } from "@foxglove/rosbag";
 import { BlobReader } from "@foxglove/rosbag/web";
 import { parse as parseMessageDefinition } from "@foxglove/rosmsg";
-import { compare } from "@foxglove/rostime";
+import { compare, toSec } from "@foxglove/rostime";
 import decompressLZ4 from "@foxglove/wasm-lz4";
+import * as _ from "lodash-es";
 
+import { filterMap } from "@digitalis/den/collection";
 import { loadBz2Decompress } from "@digitalis/mcap-support/src/bz2";
+import {
+  type CoverageSpan,
+  type TopicCoverageArgs,
+  joinSpans,
+} from "@digitalis/suite-base/players/IterablePlayer/shared/topicCoverage";
 import { MessageEvent, PlayerAlert, TopicStats } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
@@ -177,6 +184,24 @@ export class BagIterableSource implements ISerializedIterableSource {
       datatypes,
       publishersByTopic,
     };
+  }
+
+  /** From the index of the chunks, so as exact as they are long */
+  public async getTopicCoverage({
+    topic,
+    resolution,
+  }: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    const bag = this.#bag;
+    if (!bag) {
+      return undefined;
+    }
+    const spans = filterMap(bag.chunkInfos, ({ startTime, endTime, connections }) => {
+      const count = _.sumBy(connections, ({ conn, count: messages }) =>
+        bag.connections.get(conn)?.topic === topic ? messages : 0,
+      );
+      return count > 0 ? { start: toSec(startTime), end: toSec(endTime), count } : undefined;
+    });
+    return joinSpans(spans, resolution);
   }
 
   public async *messageIterator(

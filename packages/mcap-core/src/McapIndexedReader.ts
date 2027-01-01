@@ -243,6 +243,34 @@ export class McapIndexedReader<TReadOptions = unknown> {
     return result;
   }
 
+  /**
+   * The log times of a channel's messages in a chunk, in order, from its message index alone: the
+   * chunk isn't read. Undefined if the chunk has no usable message index for the channel.
+   */
+  public async readLogTimes(
+    chunk: ChunkIndex,
+    channelId: number,
+    readOptions?: TReadOptions,
+  ): Promise<BigUint64Array | undefined> {
+    const range = messageIndexRange(chunk, channelId);
+    if (!range) {
+      return undefined;
+    }
+    const bytes = await this.#readable.read(range.offset, range.length, readOptions);
+    let record: TypedMcapRecord | undefined;
+    try {
+      record = parseRecord(
+        new McapByteReader(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)),
+        false,
+      );
+    } catch {
+      return undefined;
+    }
+    return record?.type === "MessageIndex" && record.channelId === channelId
+      ? BigUint64Array.from(record.records, ([logTime]) => logTime).sort()
+      : undefined;
+  }
+
   #addChunkTimes(chunk: ChunkIndex): void {
     if (this.#messageStartTime == undefined || chunk.messageStartTime < this.#messageStartTime) {
       this.#messageStartTime = chunk.messageStartTime;
@@ -1124,4 +1152,25 @@ function resolveInclusiveTimeRange(
     throw new Error("end time cannot come before start time");
   }
   return { startingAt: startingAt ?? defaultStart, endingAt: endingAt ?? defaultEnd };
+}
+
+/** Where the message index of one channel in a chunk is in the file */
+export function messageIndexRange(
+  chunk: ChunkIndex,
+  channelId: number,
+): { offset: bigint; length: bigint } | undefined {
+  const offset = chunk.messageIndexOffsets.get(channelId);
+  if (offset == undefined || chunk.messageIndexLength === 0n) {
+    return undefined;
+  }
+  // It ends where the next channel's begins, or with the chunk's message indexes
+  let first = offset;
+  let next: bigint | undefined;
+  for (const other of chunk.messageIndexOffsets.values()) {
+    first = other < first ? other : first;
+    if (other > offset && (next == undefined || other < next)) {
+      next = other;
+    }
+  }
+  return { offset, length: (next ?? first + chunk.messageIndexLength) - offset };
 }

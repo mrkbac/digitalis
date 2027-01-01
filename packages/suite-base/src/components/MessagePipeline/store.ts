@@ -16,6 +16,7 @@ import { Condvar } from "@digitalis/den/async";
 import { Immutable, MessageEvent } from "@digitalis/suite";
 import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
 import { isPreviewFrame } from "@digitalis/suite-base/components/PlaybackControls/scrubPreview";
+import type { TopicCoverageArgs } from "@digitalis/suite-base/players/IterablePlayer/shared/topicCoverage";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { subscriptionCovers } from "@digitalis/suite-base/players/subscriptionEquality";
 import {
@@ -262,6 +263,9 @@ export function createMessagePipelineStore({
       },
       getInspectionIterator(topics: readonly string[], options?: InspectionIteratorOptions) {
         return get().player?.getInspectionIterator?.(topics, options);
+      },
+      async getTopicCoverage(args: TopicCoverageArgs) {
+        return await get().player?.getTopicCoverage?.(args);
       },
       getLastMessages(subscriberId: string) {
         const state = get();

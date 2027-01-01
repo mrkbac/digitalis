@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Time, compare, fromNanoSec } from "@foxglove/rostime";
+import { Time, compare, fromNanoSec, toSec } from "@foxglove/rostime";
 import { Semaphore } from "async-mutex";
 
 import Logger from "@digitalis/log";
@@ -35,6 +35,7 @@ import type { McapIterableSource } from "../Mcap/McapIterableSource";
 import { ComparedSource, compareLabel } from "./ComparedSource";
 import { FileTopicsSource, hasOnlyStaticTransforms, topicsWithMessages } from "./FileTopicsSource";
 import { HydratedSourcePool } from "./HydratedSourcePool";
+import { type CoverageSpan, type TopicCoverageArgs, joinSpans } from "./topicCoverage";
 
 const log = Logger.getLogger(__filename);
 
@@ -571,6 +572,29 @@ export class MultiIterableSource implements ISerializedIterableSource {
     }
 
     return [...newest.values()];
+  }
+
+  /** One file after the other, and only where needed: each may have to open its index again */
+  public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    const spans: CoverageSpan[] = [];
+    for (const [i, source] of this.#sources.entries()) {
+      const init = this.#files?.[i]?.mapInit(this.#inits[i]!) ?? this.#inits[i]!;
+      const count = init.topicStats.get(args.topic)?.numMessages;
+      if (count === 0 || !init.topics.some(({ name }) => name === args.topic)) {
+        continue;
+      }
+      const [start, end] = [toSec(init.start), toSec(init.end)];
+      if (count != undefined && end - start <= args.resolution) {
+        spans.push({ start, end, count });
+        continue;
+      }
+      const ofSource = await source.getTopicCoverage?.(args);
+      if (!ofSource) {
+        return undefined;
+      }
+      spans.push(...ofSource);
+    }
+    return joinSpans(spans, args.resolution);
   }
 
   public async terminate(): Promise<void> {

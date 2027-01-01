@@ -24,5 +24,6 @@ export const playbackStep = {
     "State Transitions steps by change, an image or a panel with one topic by message, others by time. Click an event to step by events.",
   pinChangesHint: "Keep these changes, whichever panel you click",
   pinEventsHint: "Keep the events, whichever panel you click",
+  noMessages: "No messages for {{duration}}",
   pinHint: "Keep this topic, whichever panel you click",
 };
