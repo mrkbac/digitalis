@@ -100,13 +100,16 @@ export function zoomTransform(
 /** Makes values from `range.min` to `range.max` fill the axis; undefined if they can't */
 export function fitTransform(axis: YAxis, range: Immutable<Bounds1D>): SeriesTransform | undefined {
   if (axis.log === true) {
-    // Put the middle of the values on the middle of the axis: a log axis can't stretch them
-    return range.min > 0
-      ? multiply(
-          { scale: 1, offset: 0 },
-          Math.sqrt((axis.min * axis.max) / (range.min * range.max)),
-        )
-      : undefined;
+    if (range.max <= 0) {
+      return undefined;
+    }
+    // A log axis can't stretch the values, so their middle goes to its middle. Values up to 0 have
+    // no place on it: then the largest goes to the top.
+    const factor =
+      range.min > 0
+        ? Math.sqrt((axis.min * axis.max) / (range.min * range.max))
+        : axis.max / range.max;
+    return multiply({ scale: 1, offset: 0 }, factor);
   }
   const middle = (axis.min + axis.max) / 2;
   const scale = ((axis.max - axis.min) * (1 - 2 * FIT_MARGIN)) / (range.max - range.min);

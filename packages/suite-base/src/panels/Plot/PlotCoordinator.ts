@@ -914,6 +914,8 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   /** Fit the y axes to the data again after `holdYAxes` */
   public releaseYAxes(): void {
     this.setFittedYBounds(this.configBounds.y, this.configY2Bounds);
+    // The chart reports its new scales with the datasets, for the markers drawn over it
+    this.queueDispatchDownsample();
   }
 
   private setFittedYBounds(

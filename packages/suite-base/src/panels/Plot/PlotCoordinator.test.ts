@@ -1804,9 +1804,12 @@ describe("PlotCoordinator", () => {
       await vi.waitFor(() => {
         expect(update.mock.lastCall?.[0].yBounds).toEqual({ min: -1, max: 9 });
       });
+      const updateDatasets = vi.spyOn(renderer, "updateDatasets");
       plotCoordinator.releaseYAxes();
       await vi.waitFor(() => {
         expect(update.mock.lastCall?.[0].yBounds).toEqual({ min: 0 });
+        // It returns the fitted scales, which the markers over the chart need
+        expect(updateDatasets).toHaveBeenCalled();
       });
       const calls = update.mock.calls.length;
       plotCoordinator["yInteracted"] = true;

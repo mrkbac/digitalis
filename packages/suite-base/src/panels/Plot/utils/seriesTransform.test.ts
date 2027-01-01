@@ -85,9 +85,10 @@ describe("fitTransform", () => {
     expect(fitTransform(axis, { min: 7, max: 7 })).toEqual({ scale: 1, offset: 143 });
   });
 
-  it("centers on a log axis, which has no place for values up to 0", () => {
+  it("centers on a log axis, or puts the largest at the top if others have no place on it", () => {
     expect(fitTransform(logAxis, { min: 0.01, max: 0.1 })).toEqual({ scale: 1000, offset: 0 });
-    expect(fitTransform(logAxis, { min: 0, max: 1 })).toBeUndefined();
+    expect(fitTransform(logAxis, { min: -1, max: 2 })).toEqual({ scale: 500, offset: 0 });
+    expect(fitTransform(logAxis, { min: -1, max: 0 })).toBeUndefined();
   });
 });
 

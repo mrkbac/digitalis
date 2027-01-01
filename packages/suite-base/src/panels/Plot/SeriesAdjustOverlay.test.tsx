@@ -42,11 +42,16 @@ function setup(initial?: SeriesTransform) {
 }
 
 /** jsdom has no PointerEvent fields on its own */
-function pointer(type: string, clientY: number, init: Record<string, unknown> = {}) {
+function pointer(
+  type: string,
+  clientY: number,
+  init: Record<string, unknown> = {},
+  target = screen.getByTestId("plot-adjust-overlay"),
+) {
   const event = new MouseEvent(type, { bubbles: true, clientX: 50, clientY, buttons: 1 });
   Object.assign(event, { pointerId: 1, isPrimary: true, pointerType: "mouse", ...init });
   act(() => {
-    screen.getByTestId("plot-adjust-overlay").dispatchEvent(event);
+    target.dispatchEvent(event);
   });
 }
 
@@ -58,6 +63,15 @@ describe("SeriesAdjustOverlay", () => {
     pointer("pointermove", 60);
     pointer("pointerup", 60);
     expect(onChange).toHaveBeenLastCalledWith({ scale: 2, offset: 50 });
+  });
+
+  it("does not move the series when a finger slips on a button", () => {
+    const { onChange } = setup();
+    const done = screen.getByRole("button", { name: "Done" });
+    pointer("pointerdown", 100, {}, done);
+    pointer("pointermove", 80, {}, done);
+    pointer("pointerup", 80, {}, done);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("scales the series around the cursor with the wheel", () => {

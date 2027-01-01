@@ -9,11 +9,17 @@
   justify-content: center;
   /* Above the x axis labels */
   padding: 8px 8px 32px;
-  cursor: ns-resize;
   user-select: none;
 }
 
+.surface {
+  position: absolute;
+  inset: 0;
+  cursor: ns-resize;
+}
+
 .bar {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

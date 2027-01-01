@@ -53,8 +53,8 @@ export function SeriesAdjustOverlay({
   onDone,
 }: SeriesAdjustOverlayProps): React.JSX.Element {
   const { t } = useTranslation("plot");
-  const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  usePreventWheelDefault(root);
+  const [surface, setSurface] = useState<HTMLDivElement | null>(null);
+  usePreventWheelDefault(surface);
 
   /** Ahead of the props while moves come faster than renders */
   const current = useRef(transform ?? NO_TRANSFORM);
@@ -85,11 +85,11 @@ export function SeriesAdjustOverlay({
   }, [coordinator]);
 
   useEffect(() => {
-    if (!root) {
+    if (!surface) {
       return;
     }
-    const removePinch = listenForPinch(root, ({ center, deltaY, scale }) => {
-      const pixelY = center.y - root.getBoundingClientRect().top;
+    const removePinch = listenForPinch(surface, ({ center, deltaY, scale }) => {
+      const pixelY = center.y - surface.getBoundingClientRect().top;
       change((previous, axis) =>
         zoomTransform(shiftTransform(previous, axis, -deltaY), axis, scale, pixelY),
       );
@@ -100,7 +100,7 @@ export function SeriesAdjustOverlay({
       previousY = deltaY;
       change((previous, axis) => shiftTransform(previous, axis, pixels));
     };
-    const removePan = listenForPan(root, MIN_DRAG_PX, {
+    const removePan = listenForPan(surface, MIN_DRAG_PX, {
       onStart: (event) => {
         previousY = 0;
         move(event);
@@ -113,7 +113,7 @@ export function SeriesAdjustOverlay({
       removePan();
       removePinch();
     };
-  }, [change, root]);
+  }, [change, surface]);
 
   const handleWheel = (event: React.WheelEvent<HTMLElement>) => {
     // Shift+wheel arrives as deltaX on some platforms
@@ -136,20 +136,15 @@ export function SeriesAdjustOverlay({
   };
 
   return (
-    <div
-      ref={setRoot}
-      className={classes.root}
-      data-testid="plot-adjust-overlay"
-      onWheel={handleWheel}
-    >
+    <div className={classes.root}>
+      {/* Beside the bar, not around it: a press on a button must not drag the line */}
       <div
-        className={classes.bar}
-        data-testid="plot-adjust-bar"
-        // A press on a button is no drag
-        onPointerDown={(event) => {
-          event.stopPropagation();
-        }}
-      >
+        ref={setSurface}
+        className={classes.surface}
+        data-testid="plot-adjust-overlay"
+        onWheel={handleWheel}
+      />
+      <div className={classes.bar} data-testid="plot-adjust-bar">
         <span className={classes.swatch} style={{ backgroundColor: color }} />
         <Typography variant="body2" noWrap className={classes.name} title={name}>
           {name}
