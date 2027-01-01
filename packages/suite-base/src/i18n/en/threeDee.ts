@@ -316,6 +316,7 @@ export const threeDee = {
   speedFieldHelp:
     "Speed along the line from the sensor to the point, in m/s, positive away from the sensor. A computed field can turn it round, `away = 0 - v`, or make it of two parts, `away = (x * vx + y * vy) / .norm(x, y)`.",
   speedFieldMissing: "No field looks like a speed. Choose one.",
+  speedFieldNotInCloud: "The cloud has no field {{field}}. Choose another one.",
   speedArrowSeconds: "Arrow length (s)",
   speedArrowSecondsHelp: "Each arrow is as long as its point moves in this time.",
   speedOriginFrame: "Sensor frame",

@@ -1101,6 +1101,19 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     return undefined;
   }
 
+  /** The newest scan, if it has no transform to a frame that its arrows need */
+  public missingArrowFrame(): (RingScanInfo & { missing: string }) | undefined {
+    const scan = this.#scans.at(-1);
+    if (!scan || !this.#arrows) {
+      return undefined;
+    }
+    const { originFrame, frames } = this.#arrows;
+    const needed = originFrame == undefined ? frames : [originFrame, ...frames];
+    const found = this.#findFrames(scan, needed);
+    const missing = needed.find((name) => !found.has(name));
+    return missing != undefined ? { ...scan, missing } : undefined;
+  }
+
   /** Whether the fields the filter reads on the GPU are written, or there are none */
   #canStartGpu({ shader }: PointFilter): boolean {
     return (
@@ -1322,8 +1335,11 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     this.#speedsPending = false;
     const until = performance.now() + budgetMs;
-    for (const scan of this.#scans.toReversed()) {
-      if (scan.source && scan.speedKey !== this.#arrows?.key) {
+    for (let i = this.#scans.length - 1; i >= 0; i--) {
+      const scan = this.#scans[i]!;
+      const isOld = scan.speedKey !== this.#arrows?.key;
+      // Without its message it only loses the arrows it has, which show another speed
+      if (isOld && (scan.source || scan.speedKey != undefined)) {
         if (performance.now() >= until) {
           this.#speedsPending = true;
           return;

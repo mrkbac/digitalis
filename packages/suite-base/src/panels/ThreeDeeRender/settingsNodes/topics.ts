@@ -1107,6 +1107,12 @@ function speedArrowFields(
 ): DocumentedFields {
   const isOn = config.speedArrows === true;
   const field = speedFieldOf(config, fields);
+  const error =
+    field == undefined
+      ? t("threeDee:speedFieldMissing")
+      : !fields.includes(field)
+        ? t("threeDee:speedFieldNotInCloud", { field })
+        : undefined;
   return {
     speedArrows: {
       label: t("threeDee:speedArrows"),
@@ -1124,7 +1130,7 @@ function speedArrowFields(
           value: name,
         })),
         value: field,
-        error: isKnown && field == undefined ? t("threeDee:speedFieldMissing") : undefined,
+        error: isKnown ? error : undefined,
       },
       speedArrowSeconds: {
         label: t("threeDee:speedArrowSeconds"),

@@ -1888,19 +1888,16 @@ export class PointCloudHistoryRenderable extends Renderable<PointCloudHistoryUse
       },
     );
     const missing = needed.find((name) => !frames.has(name));
-    if (missing == undefined) {
+    const latest = missing != undefined ? { missing, frameId, messageTime } : undefined;
+    const scan = renderable.decoded ? latest : this.#decayRing?.missingArrowFrame();
+    if (!scan) {
       errors.remove(settingsPath, MISSING_SENSOR_FRAME);
       return;
     }
-    const frame = this.renderer.normalizeFrameId(missing);
-    const reason = missingTransformMessage(
-      this.renderer.transformTree,
-      frame,
-      frame,
-      frameId,
-      messageTime,
-      messageTime,
-    );
+    const frame = this.renderer.normalizeFrameId(scan.missing);
+    const { frameId: from, messageTime: time } = scan;
+    const { transformTree } = this.renderer;
+    const reason = missingTransformMessage(transformTree, frame, frame, from, time, time);
     errors.add(settingsPath, MISSING_SENSOR_FRAME, `No speed arrows. ${reason}`);
   }
 

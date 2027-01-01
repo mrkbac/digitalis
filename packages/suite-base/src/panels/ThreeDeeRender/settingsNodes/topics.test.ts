@@ -206,4 +206,19 @@ describe("speed arrows of a point cloud", () => {
     });
     expect(fieldsOf(["x", "rcs"], { speedArrows: true }).speedField?.error).toBeDefined();
   });
+
+  it("keeps a chosen speed field the cloud doesn't have, with an error", () => {
+    const speedField = (names: string[]) =>
+      pointCloudSettingsNode(
+        cloud,
+        names,
+        { speedArrows: true, speedField: "velocity" },
+        { hasSpeedArrows: true },
+      ).fields!.speedField;
+    expect(speedField(["x", "velocity"])?.error).toBeUndefined();
+    expect(speedField(["x", "doppler"])).toMatchObject({
+      value: "velocity",
+      error: expect.stringContaining("velocity"),
+    });
+  });
 });

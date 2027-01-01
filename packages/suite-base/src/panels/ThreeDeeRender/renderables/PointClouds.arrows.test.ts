@@ -218,6 +218,38 @@ describe("speed arrows of point clouds", () => {
     expect(renderable().needsHistory()).toBe(false);
   });
 
+  it("removes the old arrows of a scan whose message is gone when the field changes", () => {
+    const { extension, play, ring, set, arrowsOf, event } = setup({
+      decayTime: 10,
+      speedArrows: true,
+    });
+    play(1, POINTS, { isLarge: true });
+    play(2);
+    extension.addHistoricalMessage(event(1), { onlyHeld: true });
+    expect(arrowsOf(ring().points(), 2).speeds).toEqual([5, -2]);
+
+    set("speedField", "x");
+    expect(arrowsOf(ring().points(), 2).speeds).toEqual([NaN, NaN]);
+
+    extension.addHistoricalMessage(event(1), { onlyHeld: true });
+    expect(arrowsOf(ring().points(), 2).speeds).toEqual([1, 3]);
+  });
+
+  it("says why older scans have none while there is no latest one", () => {
+    const { extension, errors, event } = setup({
+      decayTime: 10,
+      speedArrows: true,
+      speedOriginFrame: "radar",
+    });
+    extension.addHistoricalMessage(event(1));
+    extension.startFrame(2_000_000_000n, "map", "map");
+    expect(errors.add).toHaveBeenCalledWith(
+      ["topics", topic],
+      "MISSING_SENSOR_FRAME",
+      expect.stringContaining("No speed arrows."),
+    );
+  });
+
   it("keeps the arrows of older scans when a cloud has no speed or nothing at all", () => {
     const { extension, play, ring, arrowsOf, event } = setup({ decayTime: 10, speedArrows: true });
     play(1);
