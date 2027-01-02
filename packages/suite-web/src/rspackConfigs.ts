@@ -47,10 +47,13 @@ const tailscaleAsset = `tailscale/client-${version}.wasm.zst`;
  * shared module that pulls in a panel's heavy dependencies (three.js, codemirror, a player) is caught
  * in CI instead of slowing every start. Raise it only for code that is needed to show the app.
  */
-const STARTUP_JS_BUDGET_BYTES = 2_450_000;
+const STARTUP_JS_BUDGET_BYTES = 2_300_000;
 
 /** The script that changes with every build: the version and the list of chunk files. */
 const RUNTIME_CHUNK = "main-runtime";
+
+/** See LazyPanelArea.tsx */
+const PANEL_AREA_CHUNK = "panel-area";
 
 /** Upper bound for what a new visitor downloads before the app shows: scripts, styles and fonts. */
 const STARTUP_DOWNLOAD_BUDGET_BYTES = 1_000_000;
@@ -74,17 +77,31 @@ const SW_IMPORT_SCRIPTS = [
  * index.tsx imports, with their fonts and other assets. Source maps excluded.
  */
 function startupAssets(compilation: Compilation): Map<string, number> {
+  return chunkGroupAssets(compilation, (name) => name === "main" || name.startsWith("startup-"));
+}
+
+/** Files (name to size) that lay out panels, which a source needs but the start page doesn't. */
+function panelAreaAssets(compilation: Compilation): Map<string, number> {
+  return chunkGroupAssets(compilation, (name) => name === PANEL_AREA_CHUNK);
+}
+
+function chunkGroupAssets(
+  compilation: Compilation,
+  isIncluded: (chunkGroup: string) => boolean,
+): Map<string, number> {
   const { namedChunkGroups = {} } = compilation.getStats().toJson({
     all: false,
     chunkGroups: true,
     assets: true,
   });
-  if (!namedChunkGroups["startup-app"] || !namedChunkGroups["startup-webroot"]) {
-    throw new Error("The startup-* chunk groups are missing, see index.tsx");
+  for (const name of ["startup-app", "startup-webroot", PANEL_AREA_CHUNK]) {
+    if (!namedChunkGroups[name]) {
+      throw new Error(`The ${name} chunk group is missing, see index.tsx and LazyPanelArea.tsx`);
+    }
   }
   const files = new Map<string, number>();
   for (const [name, group] of Object.entries(namedChunkGroups)) {
-    if (name === "main" || name.startsWith("startup-")) {
+    if (isIncluded(name)) {
       for (const asset of [...(group.assets ?? []), ...(group.auxiliaryAssets ?? [])]) {
         if (!asset.name.endsWith(".map")) {
           files.set(asset.name, asset.size ?? 0);
@@ -174,13 +191,28 @@ const startupLinksPlugin: RspackPluginInstance = {
         .map(
           (name) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${name}">`,
         );
-      const links = [...startupAssets(compilation).keys()]
+      const startup = [...startupAssets(compilation).keys()];
+      const links = startup
         .filter((name) => /\.(js|css)$/.test(name) && !html.includes(`"${name}"`))
         .map(
           (name) =>
             `<link rel="preload" as="${name.endsWith(".js") ? "script" : "style"}" fetchpriority="low" href="${name}">`,
         );
-      await writeFile(file, html.replace(STARTUP_LINKS_PLACEHOLDER, [...fonts, ...links].join("")));
+      // A link to a source needs the panel area as early as the startup files
+      const panelAreaFiles = [...panelAreaAssets(compilation).keys()].filter(
+        (name) => /\.(js|css)$/.test(name) && !startup.includes(name),
+      );
+      const panelAreaLinks = `<script>
+      if (new URLSearchParams(location.search).has("ds"))
+        for (const href of ${JSON.stringify(panelAreaFiles)})
+          document.head.append(Object.assign(document.createElement("link"), {
+            rel: "preload", as: href.endsWith(".js") ? "script" : "style", fetchPriority: "low", href,
+          }));
+    </script>`;
+      await writeFile(
+        file,
+        html.replace(STARTUP_LINKS_PLACEHOLDER, [...fonts, ...links, panelAreaLinks].join("")),
+      );
     });
   },
 };
@@ -306,8 +338,8 @@ export const mainConfig =
       // First: the other two read the finished index.html
       plugins.push(startupLinksPlugin);
       plugins.push(startupBudgetPlugin);
-      // Precache only what the app needs to start (shell and startup chunks, ~4 MB), so the first
-      // visit stays fast. Every other build file is hashed and cached on first use (CacheFirst).
+      // Precache only what the app needs to start (shell, startup and panel area chunks, ~4 MB), so
+      // the first visit stays fast. Every other build file is hashed and cached on first use (CacheFirst).
       // index.tsx copies the chunks a first, uncontrolled visit loaded into the same cache, and
       // offlineCopy.ts downloads the rest of ASSET_LIST_FILE in the background, so files and
       // panels that were never opened work offline too.
@@ -343,11 +375,13 @@ export const mainConfig =
                 );
               }
             }
+            // The panel area too: every source needs it, also offline right after an update
+            const precached = new Set([...startup.keys(), ...panelAreaAssets(compilation).keys()]);
             const assetList: AssetList = {
               version: params.version,
               files: names.filter(
                 (name) =>
-                  HASHED_FILE.test(`/${name}`) && !startup.has(name) && !name.endsWith(".woff2"),
+                  HASHED_FILE.test(`/${name}`) && !precached.has(name) && !name.endsWith(".woff2"),
               ),
             };
             // for the update's download progress: the lazy files and the precached ones
@@ -383,7 +417,7 @@ export const mainConfig =
                 "*icon-*.png",
                 // startup waits for every font face (see waitForFonts.ts)
                 "*.woff2",
-                ...startup.keys(),
+                ...precached,
               ],
               // hashed names change with their content: fetch them as is, so the browser can reuse
               // what the page already downloaded instead of loading every file a second time

@@ -10,13 +10,16 @@ import { createRoot } from "react-dom/client";
 
 import Logger from "@digitalis/log";
 import CssBaseline from "@digitalis/suite-base/components/CssBaseline";
+import { loadPanelArea } from "@digitalis/suite-base/components/LazyPanelArea";
 import {
   recoverFromMissingAssets,
   reloadToLatestVersion,
 } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import { lastFileToRestore } from "@digitalis/suite-base/util/lastFileSource";
 import { takeStartAction } from "@digitalis/suite-base/util/launchAction";
 import { removeStartScreen } from "@digitalis/suite-base/util/startScreen";
 import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
+import { whenIdle } from "@digitalis/suite-base/util/whenIdle";
 
 import { CompatibilityBanner } from "./CompatibilityBanner";
 import { HASHED_FILE, RUNTIME_CACHE_NAME } from "./assetCache";
@@ -101,6 +104,11 @@ async function startScreenPainted(): Promise<void> {
   });
 }
 
+/** Whether the app goes straight to a source, so its panels come first and not the start page. */
+function startsWithSource(): boolean {
+  return new URLSearchParams(window.location.search).has("ds") || lastFileToRestore() != undefined;
+}
+
 export async function main(): Promise<void> {
   log.debug("initializing");
 
@@ -168,6 +176,7 @@ export async function main(): Promise<void> {
   // displayed. Start both at once instead of one after another.
   // Chunk names: the startup budget in rspackConfigs.ts measures these.
   const webRootPromise = import(/* webpackChunkName: "startup-webroot" */ "./WebRoot");
+  const earlyPanelAreaPromise = startsWithSource() ? loadPanelArea() : undefined;
   // CssBaseline (imported above) declared the font faces; download them while the JS loads
   const fontsPromise = waitForFonts();
   const { installDevtoolsFormatters, overwriteFetch, initI18n, StudioApp, completeLoginRedirect } =
@@ -181,7 +190,13 @@ export async function main(): Promise<void> {
   await resumeAppSession();
   takeStartAction();
   // consider moving waitForFonts into App to display an app loading screen
-  await Promise.all([fontsPromise, initI18n()]);
+  await Promise.all([
+    fontsPromise,
+    initI18n(),
+    earlyPanelAreaPromise,
+    // Again: a resumed session brings its source only now
+    startsWithSource() ? loadPanelArea() : undefined,
+  ]);
 
   const { WebRoot } = await webRootPromise;
 
@@ -194,4 +209,11 @@ export async function main(): Promise<void> {
       </WebRoot>
     </LogAfterRender>,
   );
+
+  // From the start page, a source is a click away
+  await whenIdle(2000);
+  await loadPanelArea().catch((error: unknown) => {
+    // Loaded again when the panels show
+    log.warn("Loading the panel area early failed", error);
+  });
 }

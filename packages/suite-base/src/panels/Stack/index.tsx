@@ -21,10 +21,9 @@ import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelC
 import Panel from "@digitalis/suite-base/components/Panel";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import { PanelCatalog, PanelSelection } from "@digitalis/suite-base/components/PanelCatalog";
-import { getDroppedPanel } from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import { UnconnectedPanelLayout } from "@digitalis/suite-base/components/PanelLayout";
-import { isPanelBeingDragged } from "@digitalis/suite-base/components/PanelTab";
+import { getDroppedPanel, isPanelBeingDragged } from "@digitalis/suite-base/components/PanelTab";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import { FLOATING_TOOLBARS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";

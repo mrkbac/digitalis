@@ -8,11 +8,11 @@ import { useTranslation } from "react-i18next";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import Panel from "@digitalis/suite-base/components/Panel";
 import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
-import { getDroppedPanel } from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import { UnconnectedPanelLayout } from "@digitalis/suite-base/components/PanelLayout";
 import {
   TabTitleInput,
+  getDroppedPanel,
   isPanelBeingDragged,
   useDragHoverActivation,
 } from "@digitalis/suite-base/components/PanelTab";

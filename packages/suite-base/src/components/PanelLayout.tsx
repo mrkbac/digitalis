@@ -60,7 +60,7 @@ import {
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
-import { PanelCatalog, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { CircularProgress } from "@digitalis/suite-base/ui";
 import {
@@ -78,6 +78,7 @@ import {
   layOutToContainer,
   observeContainerSize,
 } from "@digitalis/suite-base/util/observeContainerSize";
+import { panelTitle } from "@digitalis/suite-base/util/panelTitle";
 import { writeStartPanels } from "@digitalis/suite-base/util/startPanels";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
@@ -100,19 +101,6 @@ const DOCKVIEW_THEME: DockviewTheme = {
   className: "dockview-theme-digitalis",
   gap: SHEET_GAP,
 };
-
-/** The tab title of a panel: its custom title, else the title of its panel type. */
-export function panelTitle(
-  panelId: string,
-  customTitle: unknown,
-  panelCatalog: PanelCatalog,
-): string {
-  if (typeof customTitle === "string" && customTitle !== "") {
-    return customTitle;
-  }
-  const type = getPanelTypeFromId(panelId);
-  return panelCatalog.getPanelByType(type)?.title ?? type;
-}
 
 /** How long a panel no layout shows keeps running, so moving it to another layout keeps it. */
 const HOST_GRACE_MS = 3000;

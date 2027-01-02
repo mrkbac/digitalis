@@ -56,6 +56,7 @@ import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { KeyboardShortcuts } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import LayoutBrowser from "@digitalis/suite-base/components/LayoutBrowser";
+import { LazyPanelArea } from "@digitalis/suite-base/components/LazyPanelArea";
 import { LiveRecordingsDialog } from "@digitalis/suite-base/components/LiveRecordingsDialog";
 import {
   MessagePipelineContext,
@@ -77,7 +78,6 @@ import {
   PanelGuide,
   usePanelGuideStore,
 } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
-import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
@@ -85,7 +85,6 @@ import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/
 import { useRecordVideo } from "@digitalis/suite-base/components/RecordVideo/useRecordVideo";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
-import SinglePanelLayout from "@digitalis/suite-base/components/SinglePanelLayout";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { StudioLogsSettings } from "@digitalis/suite-base/components/StudioLogsSettings/StudioLogsSettings";
 import { SyncAdapters } from "@digitalis/suite-base/components/SyncAdapters";
@@ -1187,10 +1186,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
               <Stack key={playerId} data-testid="workspace-panels">
                 {isLayoutPending ? (
                   <PanelPlayerState />
-                ) : narrow && !panelWindowOpen ? (
-                  <SinglePanelLayout barContainer={panelBar} />
                 ) : (
-                  <PanelLayout />
+                  <LazyPanelArea isSingle={narrow && !panelWindowOpen} barContainer={panelBar} />
                 )}
               </Stack>
             )}

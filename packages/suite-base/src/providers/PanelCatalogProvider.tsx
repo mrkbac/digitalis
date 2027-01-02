@@ -9,8 +9,6 @@ import { PropsWithChildren, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { pushAll } from "@digitalis/den/collection";
-import Panel from "@digitalis/suite-base/components/Panel";
-import { PanelExtensionAdapter } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { preloadPanel } from "@digitalis/suite-base/components/lazyPanel";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import PanelCatalogContext, {
@@ -18,14 +16,8 @@ import PanelCatalogContext, {
   PanelInfo,
 } from "@digitalis/suite-base/context/PanelCatalogContext";
 import * as panels from "@digitalis/suite-base/panels";
-import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { readStartPanels } from "@digitalis/suite-base/util/startPanels";
 import { startsOnWorkspace } from "@digitalis/suite-base/util/startScreen";
-
-type PanelProps = {
-  config: unknown;
-  saveConfig: SaveConfig<unknown>;
-};
 
 export default function PanelCatalogProvider(props: PropsWithChildren): React.ReactElement {
   const { t } = useTranslation("panels");
@@ -35,24 +27,15 @@ export default function PanelCatalogProvider(props: PropsWithChildren): React.Re
   const wrappedExtensionPanels = useMemo<PanelInfo[]>(() => {
     return Object.values(extensionPanels ?? {}).map((panel) => {
       const panelType = `${panel.extensionName}.${panel.registration.name}`;
-      const PanelWrapper = (panelProps: PanelProps) => {
-        return (
-          <>
-            <PanelExtensionAdapter
-              config={panelProps.config}
-              saveConfig={panelProps.saveConfig}
-              initPanel={panel.registration.initPanel}
-            />
-          </>
-        );
-      };
-      PanelWrapper.panelType = panelType;
-      PanelWrapper.defaultConfig = {};
       return {
         category: "misc",
         title: panel.registration.name,
         type: panelType,
-        module: async () => ({ default: Panel(PanelWrapper) }),
+        module: async () => {
+          const { installedExtensionPanel } =
+            await import("@digitalis/suite-base/panels/installedExtensionPanel");
+          return { default: installedExtensionPanel(panelType, panel) };
+        },
         extensionNamespace: panel.extensionNamespace,
       };
     });
