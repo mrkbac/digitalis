@@ -36,6 +36,7 @@ import { type ColorRamp, ColorRamps, PointWords, type ValueRange } from "./point
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
 import { storedFields, storedKey, writeStoredFields } from "./pointClouds/PointMaskPass";
 import { RasterPoints } from "./pointClouds/RasterPoints";
+import { createOrigins, setOrigin, SpeedArrows } from "./pointClouds/SpeedArrows";
 import type { TimeSpan } from "./pointClouds/TimeSpans";
 import type { FilterShader } from "./pointClouds/filterShader";
 import { isPointVisible } from "./pointClouds/pointFilter";
@@ -110,6 +111,7 @@ export function createPointBuffers(topic: string, geometry: DynamicBufferGeometr
 
 export function disposePointBuffers({ geometry, points }: PointBuffers): void {
   points.filterFrames()?.dispose();
+  points.speedArrows()?.origins().dispose();
   points.dispose();
   geometry.dispose();
 }
@@ -131,6 +133,8 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
   #uploaded = { position: -1, color: -1 };
   /** What the points' `filterFields` were written from */
   #words: { cloud: object; fields: string } | undefined;
+  /** What the speeds of the arrows were written from */
+  #speeds: { cloud: object; key: string } | undefined;
 
   public constructor(name: string, userData: TUserData, buffers: PointBuffers) {
     super(name, undefined, userData);
@@ -222,6 +226,47 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
       rows.needsUpdate = true;
     }
     return rows;
+  }
+
+  /**
+   * Draws arrows for the speeds of the points, or none. `cloud` and `key` say what `speedsOf`
+   * reads, `originRows` where the sensor is (see setOrigin).
+   */
+  public setArrows(
+    arrows:
+      | {
+          cloud: object;
+          key: string;
+          seconds: number;
+          testsAlpha: boolean;
+          originRows: ArrayLike<number> | undefined;
+          speedsOf: () => ArrayLike<number>;
+        }
+      | undefined,
+  ): void {
+    const points = this.#points;
+    if (!arrows) {
+      points.speedArrows()?.origins().dispose();
+      points.setSpeedArrows(undefined);
+      this.#speeds = undefined;
+      return;
+    }
+    const drawn = points.speedArrows() ?? new SpeedArrows(createOrigins(1));
+    points.setSpeedArrows(drawn);
+    drawn.setSeconds(arrows.seconds);
+    drawn.testsAlpha = arrows.testsAlpha;
+    setOrigin(drawn.origins(), 0, arrows.originRows);
+    const { cloud, key } = arrows;
+    if (this.#speeds?.cloud !== cloud || this.#speeds.key !== key) {
+      const speeds = arrows.speedsOf();
+      if (drawn.speeds().length < speeds.length) {
+        // Room to grow: a new buffer needs a new shader
+        drawn.setSpeeds(new Float32Array(Math.ceil(speeds.length * 1.25)));
+      }
+      drawn.speeds().set(speeds);
+      drawn.markSpeeds(0, speeds.length);
+      this.#speeds = { cloud, key };
+    }
   }
 
   /** The layer's older scans are part of the same cloud */
@@ -504,6 +549,7 @@ export function updateDecayRing(
   }
 
   ring.updateColors();
+  ring.updateSpeeds();
   // Before `updatePoses`, which draws a selected scan's highlight in the new colors
   ring.updateRamp(latest.shownRange());
   ring.updateFilter();
@@ -514,7 +560,7 @@ export function updateDecayRing(
     fixedFrameId,
     { isTreePartial: renderer.isReadingTransforms },
   );
-  if (ring.posesPending() || ring.filterPending() || ring.colorsPending()) {
+  if (ring.posesPending() || ring.filterPending() || ring.colorsPending() || ring.speedsPending()) {
     // Paused redraws stop on their own: draw again until every scan is placed, colored and filtered
     renderer.queueAnimationFrame();
   }

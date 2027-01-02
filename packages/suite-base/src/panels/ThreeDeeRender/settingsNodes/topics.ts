@@ -5,6 +5,7 @@
 // guide. Kept free of three.js: heavy modules are only imported for their types.
 
 import { t } from "i18next";
+import * as _ from "lodash-es";
 
 import type { ImageGeometry } from "@digitalis/den/image";
 import type { Topic } from "@digitalis/suite";
@@ -1042,6 +1043,119 @@ export type PointCloudCameraSettings = {
   hideUnpaintedCameraPoints?: boolean;
 };
 
+/** Arrows for the speed that a radar measured of each point, along the line from the sensor to it */
+export type SpeedArrowSettings = {
+  speedArrows?: boolean;
+  /** Field or computed field with m/s, positive away from the sensor; guessed if unset */
+  speedField?: string;
+  /** An arrow is as long as its point moves in this time */
+  speedArrowSeconds?: number;
+  /** Frame at whose origin the sensor is, if it is not where the points are measured from */
+  speedOriginFrame?: string;
+};
+
+export const DEFAULT_SPEED_ARROW_SECONDS = 1;
+
+/** What radars call the speed, best first, without case and separators */
+const SPEED_FIELD_NAMES = [
+  "radialvelocity",
+  "velocityradial",
+  "radialspeed",
+  "speedradial",
+  "dopplervelocity",
+  "dopplerspeed",
+  "doppler",
+  "rangerate",
+  "vradial",
+  "vrad",
+  "vr",
+  "velocity",
+  "speed",
+  "vel",
+  "v",
+];
+
+/** The field with the speed: the chosen one, else what sounds like it */
+export function speedFieldOf(
+  { speedField }: SpeedArrowSettings,
+  fields: readonly string[],
+): string | undefined {
+  if (speedField != undefined) {
+    return speedField;
+  }
+  const names = fields.map((field) => ({
+    field,
+    name: field.toLowerCase().replace(/[^a-z0-9]/g, ""),
+  }));
+  for (const known of SPEED_FIELD_NAMES) {
+    // Without the sensor's own motion, only what moves has an arrow
+    const compensated = new RegExp(`^${known}(comp|compensated)$`);
+    const found =
+      names.find(({ name }) => compensated.test(name)) ?? names.find(({ name }) => name === known);
+    if (found) {
+      return found.field;
+    }
+  }
+  return undefined;
+}
+
+function speedArrowFields(
+  config: SpeedArrowSettings,
+  fields: readonly string[],
+  /** Unset while there was no message */
+  { isKnown, frames = [] }: { isKnown: boolean; frames?: readonly string[] },
+): DocumentedFields {
+  const isOn = config.speedArrows === true;
+  const field = speedFieldOf(config, fields);
+  const error =
+    field == undefined
+      ? t("threeDee:speedFieldMissing")
+      : !fields.includes(field)
+        ? t("threeDee:speedFieldNotInCloud", { field })
+        : undefined;
+  return {
+    speedArrows: {
+      label: t("threeDee:speedArrows"),
+      help: t("threeDee:speedArrowsHelp"),
+      input: "boolean",
+      value: isOn,
+    },
+    ...(isOn && {
+      speedField: {
+        label: t("threeDee:speedField"),
+        help: t("threeDee:speedFieldHelp"),
+        input: "select",
+        options: _.uniq([...fields, ...(field != undefined ? [field] : [])]).map((name) => ({
+          label: name,
+          value: name,
+        })),
+        value: field,
+        error: isKnown ? error : undefined,
+      },
+      speedArrowSeconds: {
+        label: t("threeDee:speedArrowSeconds"),
+        help: t("threeDee:speedArrowSecondsHelp"),
+        input: "number",
+        min: 0,
+        step: 0.1,
+        precision: 2,
+        placeholder: String(DEFAULT_SPEED_ARROW_SECONDS),
+        value: config.speedArrowSeconds,
+      },
+      speedOriginFrame: {
+        label: t("threeDee:speedOriginFrame"),
+        help: t("threeDee:speedOriginFrameHelp"),
+        input: "select",
+        options: [
+          { label: t("threeDee:speedOriginFrameOwn"), value: undefined },
+          ...frames.map((name) => ({ label: name, value: name })),
+        ],
+        value: config.speedOriginFrame,
+      },
+    }),
+  };
+}
+
 export function pointCloudColorCamera(settings: PointCloudCameraSettings): string | undefined {
   return settings.colorFromCamera === false ? undefined : settings.colorCameraTopic;
 }
@@ -1051,7 +1165,8 @@ export function pointCloudSettingsNode(
   messageFields: string[],
   config: Partial<
     LayerSettingsPointExtension &
-      PointCloudCameraSettings & {
+      PointCloudCameraSettings &
+      SpeedArrowSettings & {
         stixelsEnabled: boolean;
         decayMaxPoints: number;
         pointFilter: string;
@@ -1060,9 +1175,15 @@ export function pointCloudSettingsNode(
   >,
   {
     decayLimit = false,
+    hasSpeedArrows = false,
     cameraTopics,
     frames,
-  }: { decayLimit?: boolean; cameraTopics?: string[]; frames?: readonly string[] } = {},
+  }: {
+    decayLimit?: boolean;
+    hasSpeedArrows?: boolean;
+    cameraTopics?: string[];
+    frames?: readonly string[];
+  } = {},
 ): DocumentedNode {
   const knownFields = messageFields === POINT_CLOUD_REQUIRED_FIELDS ? undefined : messageFields;
   const { computed, problem } = parseComputedPointFields(
@@ -1200,6 +1321,15 @@ export function pointCloudSettingsNode(
           ];
         },
       ),
+    );
+  }
+  if (hasSpeedArrows) {
+    Object.assign(
+      node.fields,
+      speedArrowFields(config, [...messageFields, ...computedNames], {
+        isKnown: knownFields != undefined,
+        frames,
+      }),
     );
   }
   node.fields.stixelsEnabled = {
