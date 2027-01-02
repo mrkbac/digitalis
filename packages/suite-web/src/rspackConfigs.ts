@@ -34,20 +34,13 @@ import * as palette from "@digitalis/theme/src/palette.ts";
 
 import { ASSET_LIST_FILE, type AssetList, HASHED_FILE, RUNTIME_CACHE_NAME } from "./assetCache.ts";
 import { startScreen } from "./startScreen.ts";
+import { STARTUP_BUDGET_ENV, STARTUP_JS_BUDGET_BYTES } from "./startupBudget.ts";
 // Match the worker runtime to the versioned static WASM across web deployments.
 const { version } = createRequire(import.meta.url)("@ai-ecoverse/wasm-tailscale/package.json") as {
   version: string;
 };
 const tailscaleWasm = fileURLToPath(import.meta.resolve("@ai-ecoverse/wasm-tailscale/main.wasm"));
 const tailscaleAsset = `tailscale/client-${version}.wasm.zst`;
-
-/**
- * Upper bound for the JS the web app loads before its first render: the entry chunk plus the
- * chunks index.tsx imports while starting (named "startup-*"). The build fails above it, so a
- * shared module that pulls in a panel's heavy dependencies (three.js, codemirror, a player) is caught
- * in CI instead of slowing every start. Raise it only for code that is needed to show the app.
- */
-const STARTUP_JS_BUDGET_BYTES = 2_300_000;
 
 /** The script that changes with every build: the version and the list of chunk files. */
 const RUNTIME_CHUNK = "main-runtime";
@@ -143,17 +136,20 @@ const startupBudgetPlugin: RspackPluginInstance = {
   apply: (compiler) => {
     compiler.hooks.afterEmit.tapPromise("StartupBudget", async (compilation) => {
       const assets = startupAssets(compilation);
+      const files = new Map([...assets].filter(([file]) => file.endsWith(".js")));
+      await writeFile(
+        path.join(compiler.outputPath, "startup-js.json"),
+        JSON.stringify([...files.keys()]) ?? "",
+      );
+      if (process.env[STARTUP_BUDGET_ENV] === "off") {
+        return;
+      }
       // startup waits for every font face (see waitForFonts.ts)
       const fonts = compilation
         .getAssets()
         .map(({ name }) => name)
         .filter((name) => name.endsWith(".woff2"));
       await checkStartupDownload(["index.html", ...assets.keys(), ...fonts], compiler.outputPath);
-      const files = new Map([...assets].filter(([file]) => file.endsWith(".js")));
-      await writeFile(
-        path.join(compiler.outputPath, "startup-js.json"),
-        JSON.stringify([...files.keys()]) ?? "",
-      );
       const total = [...files.values()].reduce((sum, size) => sum + size, 0);
       if (total > STARTUP_JS_BUDGET_BYTES) {
         const largest = [...files]

@@ -8,7 +8,8 @@
 //   pnpm perf:budget [--base <ref>]
 //
 // Wall times are only compared within one run (paired rounds, median ratio), never against fixed
-// numbers, so a slow or busy machine doesn't fail it. Bytes read and bundle bytes are exact.
+// numbers, so a slow or busy machine doesn't fail it. Bytes read and bundle bytes are exact; the
+// startup JS has a fixed limit too (packages/suite-web/src/startupBudget.ts).
 
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,6 +19,12 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import zlib from "node:zlib";
+
+import {
+  isOverPrStartupBudget,
+  PR_STARTUP_JS_BUDGET_BYTES,
+  STARTUP_BUDGET_ENV,
+} from "../packages/suite-web/src/startupBudget.ts";
 
 type Metrics = Record<string, number>;
 type Bundle = {
@@ -42,6 +49,8 @@ const ROUNDS = 10;
 const HEAP_ROUNDS = 3;
 /** Measured in a fresh process per run (see childMain) */
 const HEAP_CASE = "mcap full pass";
+/** Has a fixed limit too, see startupBudget.ts */
+const STARTUP_JS_METRIC = "startup JS (bytes)";
 
 const ROOT = path.join(import.meta.dirname, "..");
 /** Files that define the benchmark; the base build uses this checkout's copy */
@@ -66,9 +75,18 @@ function shuffle<T>(items: T[]): T[] {
   return items;
 }
 
-async function run(cwd: string, cmd: string, args: string[]): Promise<void> {
+async function run(
+  cwd: string,
+  cmd: string,
+  args: string[],
+  env?: Record<string, string>,
+): Promise<void> {
   console.error(`[${path.basename(cwd)}] ${cmd} ${args.join(" ")}`);
-  const child = spawn(cmd, args, { cwd, stdio: ["ignore", "ignore", "inherit"] });
+  const child = spawn(cmd, args, {
+    cwd,
+    stdio: ["ignore", "ignore", "inherit"],
+    env: { ...process.env, ...env },
+  });
   const [code] = (await once(child, "exit")) as [number | null];
   if (code !== 0) {
     throw new Error(`${cmd} ${args.join(" ")} exited with ${code}`);
@@ -125,7 +143,7 @@ function startupBytes(dir: string): Metrics {
     raw += data.length;
     gzip += zlib.gzipSync(data, { level: 9 }).length;
   }
-  return { "startup JS (bytes)": raw, "startup JS (gzip bytes)": gzip };
+  return { [STARTUP_JS_METRIC]: raw, "startup JS (gzip bytes)": gzip };
 }
 
 async function prepareBase(baseDir: string, sha: string): Promise<void> {
@@ -181,7 +199,7 @@ function addedBenchDependencies(baseDir: string): boolean {
   return added;
 }
 
-async function build(dir: string): Promise<void> {
+async function build(dir: string, env?: Record<string, string>): Promise<void> {
   await run(dir, "pnpm", [
     "rspack",
     "build",
@@ -190,7 +208,7 @@ async function build(dir: string): Promise<void> {
     "--config",
     "benchmark/rspack.perf.config.ts",
   ]);
-  await run(dir, "pnpm", ["web:build:prod"]);
+  await run(dir, "pnpm", ["web:build:prod"], env);
 }
 
 function fmt(value: number, unit: string): string {
@@ -237,7 +255,9 @@ async function main(): Promise<void> {
   const baseBuild = (async () => {
     if (!skip) {
       await prepareBase(baseDir, sha);
-      await build(baseDir);
+      // PRs that fit alone can bring licht over the startup budget together. Its size is still what
+      // to compare with, or the PR that fixes it couldn't pass.
+      await build(baseDir, { [STARTUP_BUDGET_ENV]: "off" });
     }
     await fs.promises.access(path.join(baseDir, "benchmark/.perf/cases.mjs"));
   })();
@@ -324,11 +344,15 @@ async function main(): Promise<void> {
     record(variant, "startup bundle", startupBytes(dirs[variant]));
   }
 
+  const startupJs = samples[STARTUP_JS_METRIC];
+  const startupJsBytes = { base: startupJs?.base?.[0] ?? 0, head: startupJs?.head?.[0] ?? 0 };
+  const isStartupJsOverBudget = isOverPrStartupBudget(startupJsBytes);
+
   const rows = [
     "| Metric | Base | This PR | Change | Budget | |",
     "| --- | ---: | ---: | ---: | ---: | --- |",
   ];
-  let failed = 0;
+  let failed = isStartupJsOverBudget ? 1 : 0;
   for (const [metric, byVariant] of Object.entries(samples).sort(([a], [b]) =>
     a.localeCompare(b),
   )) {
@@ -370,6 +394,11 @@ async function main(): Promise<void> {
     "",
     ...rows,
     "",
+    ...(isStartupJsOverBudget
+      ? [
+          `- ❌ Startup JS is ${startupJsBytes.head} bytes, over the ${PR_STARTUP_JS_BUDGET_BYTES} a PR may have. Load code only when it is used; see packages/suite-web/src/startupBudget.ts.`,
+        ]
+      : []),
     ...problems.map((problem) => `- ❌ ${problem}`),
     ...(baseOk ? [] : [`- ❌ Base build failed, nothing was compared: ${baseError}`]),
     "",
