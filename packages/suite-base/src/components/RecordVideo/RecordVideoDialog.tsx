@@ -53,15 +53,16 @@ const lastChoices: { format: ClipFormat | "layout"; length: Length } = {
 
 /**
  * The panels a video can show, in layout order: of a Tab or Stack panel, the panels it shows. Not
- * those in a window of their own, which a capture of this tab doesn't see.
+ * those in a window of their own, which a capture of this tab doesn't see, and not those that run
+ * behind another panel in a narrow window.
  */
 function shownPanelIds(data: LayoutData): string[] {
   return getVisiblePanelIds(data).filter(
     (id) =>
       !isContainerPanel(id) &&
-      document.querySelector(
-        `[data-testid="workspace-panels"] [data-panel-id="${CSS.escape(id)}"]`,
-      ) != undefined,
+      document
+        .querySelector(`[data-testid="workspace-panels"] [data-panel-id="${CSS.escape(id)}"]`)
+        ?.checkVisibility({ visibilityProperty: true }) === true,
   );
 }
 
