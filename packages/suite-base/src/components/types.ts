@@ -5,6 +5,7 @@ import { ErrorInfo } from "react";
 
 import { Immutable, Time } from "@digitalis/suite";
 import { MessagePathDropConfig } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import type { PanelHold } from "@digitalis/suite-base/components/PanelHold/PanelHold";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
 
@@ -47,6 +48,11 @@ export type PanelContextType<T> = {
   enterFullscreen: () => void;
   exitFullscreen: () => void;
   isFullscreen: boolean;
+
+  /** Set while the panel stands still and the others go on */
+  hold?: PanelHold;
+  /** Holds the panel or lets it go on. Undefined for panels that can't be held. */
+  toggleHold?: () => void;
 
   /** Used to adjust z-index settings on parent panels when children are fullscreen */
   // eslint-disable-next-line @digitalis/no-boolean-parameters

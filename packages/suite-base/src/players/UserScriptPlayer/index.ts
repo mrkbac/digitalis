@@ -30,6 +30,10 @@ import {
   GetBackfillMessagesArgs,
   IteratorResult as IIterableSourceIteratorResult,
 } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import type {
+  CoverageSpan,
+  TopicCoverageArgs,
+} from "@digitalis/suite-base/players/IterablePlayer/shared/topicCoverage";
 import { MemoizedLibGenerator } from "@digitalis/suite-base/players/UserScriptPlayer/MemoizedLibGenerator";
 import { generateTypesLib } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateTypesLib";
 import { TransformArgs } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/types";
@@ -1477,6 +1481,12 @@ export default class UserScriptPlayer implements Player {
       return undefined;
     }
     return this.#player.getInspectionIterator?.(topics, options);
+  }
+
+  public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    return this.#outputTopicRegistrations.has(args.topic)
+      ? undefined
+      : await this.#player.getTopicCoverage?.(args);
   }
 
   public getBatchIterator(

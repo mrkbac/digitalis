@@ -73,6 +73,7 @@ import {
   MessageIteratorArgs,
 } from "./IIterableSource";
 import { SharedRangeReads } from "./SharedRangeReads";
+import type { CoverageSpan, TopicCoverageArgs } from "./shared/topicCoverage";
 
 const log = Log.getLogger(__filename);
 // Number of bytes that we aim to keep in the cache.
@@ -780,6 +781,10 @@ export class IterablePlayer implements Player {
       }
     }
     return { messages, missing };
+  }
+
+  public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    return await this.#iterableSource.getTopicCoverage?.(args);
   }
 
   public getInspectionIterator(

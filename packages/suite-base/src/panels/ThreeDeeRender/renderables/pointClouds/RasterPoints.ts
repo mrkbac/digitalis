@@ -23,8 +23,10 @@ import { type PointMask } from "@digitalis/message-path";
 import type { ColorRamps } from "./ColorRamps";
 import { isMasked, PointMaskPass, slotOf, storedFields } from "./PointMaskPass";
 import { MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
+import type { SpeedArrows } from "./SpeedArrows";
 import { TILE_WORDS } from "./TileCuller";
 import type { FilterShader } from "./filterShader";
+import { addRange, markWhole } from "./uploadRanges";
 
 /** How a set's color bytes are encoded */
 export type PointColorEncoding = "srgb" | "linear";
@@ -52,9 +54,6 @@ const UNIT_GEOMETRY: Record<"cube" | "sphere", THREE.BufferGeometry> = {
   sphere: new THREE.SphereGeometry(0.5, 10, 6),
 };
 const UNIT_CUBE_EDGES = new THREE.EdgesGeometry(UNIT_GEOMETRY.cube);
-
-/** Queued partial uploads per buffer before falling back to one full upload */
-const MAX_UPDATE_RANGES = 64;
 
 /**
  * One set of points: positions (xyz float32) and colors (RGBA8) in storage buffers, in this
@@ -109,6 +108,8 @@ export class RasterPoints extends THREE.Object3D {
   #cpuMask: (() => PointMask | undefined) | undefined;
   /** Bumped whenever buffers are replaced, so shaders reading them are rebuilt */
   #version = 0;
+
+  #arrows: SpeedArrows | undefined;
 
   #shape: PointShape = "point";
   readonly #cubeSize = uniform(0.1);
@@ -488,8 +489,21 @@ export class RasterPoints extends THREE.Object3D {
     this.updateShapes();
   }
 
-  /** Brings the instanced shapes up to date with the buffers; call before rendering */
+  public speedArrows(): SpeedArrows | undefined {
+    return this.#arrows;
+  }
+
+  /** Draws arrows on the points, in every shape */
+  public setSpeedArrows(arrows: SpeedArrows | undefined): void {
+    if (arrows !== this.#arrows) {
+      this.#arrows?.dispose();
+      this.#arrows = arrows;
+    }
+  }
+
+  /** Brings the instanced shapes and arrows up to date with the buffers; call before rendering */
   public updateShapes(): void {
+    this.#arrows?.update(this);
     const shape = this.#shape;
     if (shape === "point" || this.#capacity === 0) {
       this.#disposeShapes();
@@ -530,6 +544,7 @@ export class RasterPoints extends THREE.Object3D {
   }
 
   public override dispose(): void {
+    this.setSpeedArrows(undefined);
     this.#disposeShapes();
     releaseRasterData(this);
     if (!this.#posesOf) {
@@ -618,30 +633,6 @@ export class RasterPoints extends THREE.Object3D {
     }
     return { position: select(hidden, vec3(0), position), color, hidden };
   }
-}
-
-/** Queues an upload of a part of `attribute` */
-export function addRange(attribute: THREE.BufferAttribute, start: number, count: number): void {
-  if (count <= 0) {
-    return;
-  }
-  if (attribute.updateRanges.length >= MAX_UPDATE_RANGES) {
-    // Not drawn for a while (hidden): upload it whole
-    markWhole(attribute);
-  } else {
-    attribute.addUpdateRange(start, count);
-    attribute.needsUpdate = true;
-  }
-}
-
-/**
- * Queues a full upload as one range over the whole buffer, not as an empty range list: three
- * uploads only the listed ranges once there are any, so a later partial range would drop it.
- */
-function markWhole(attribute: THREE.BufferAttribute): void {
-  attribute.clearUpdateRanges();
-  attribute.addUpdateRange(0, attribute.array.length);
-  attribute.needsUpdate = true;
 }
 
 /**

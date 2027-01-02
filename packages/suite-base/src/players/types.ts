@@ -25,6 +25,10 @@ import {
   GetBackfillMessagesArgs,
   IteratorResult,
 } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import type {
+  CoverageSpan,
+  TopicCoverageArgs,
+} from "@digitalis/suite-base/players/IterablePlayer/shared/topicCoverage";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import type {
   KeepLiveClipArgs,
@@ -158,6 +162,11 @@ export interface Player {
     topics: readonly string[],
     options?: InspectionIteratorOptions,
   ) => AsyncIterableIterator<Readonly<IteratorResult>> | undefined;
+  /**
+   * When a recorded topic has messages, found without reading them (see
+   * IIterableSource.getTopicCoverage). Undefined if that isn't known, as for live data.
+   */
+  getTopicCoverage?(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined>;
   // Read the most recent message per topic at or before a given time, independent of the current
   // playback position. Not available for live/real-time data sources.
   getBackfillMessages?(args: GetBackfillMessagesArgs): Promise<MessageEvent[]>;

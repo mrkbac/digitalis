@@ -46,6 +46,14 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Compare a moment with the current one",
+      steps: [
+        "Open the panel twice: choose **Split right** in its menu.",
+        "Choose **Pause this panel** in the menu of one. The other panels go on.",
+        "Click **Paused at** on the panel to let it go on.",
+      ],
+    },
+    {
       title: "Use several monitors",
       steps: [
         "Open a panel's menu and choose **Open in new window**.",

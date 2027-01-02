@@ -19,6 +19,10 @@ import {
   openCachedMcapReader,
 } from "@digitalis/mcap-core";
 import { loadDecompressHandlers } from "@digitalis/mcap-support";
+import type {
+  CoverageSpan,
+  TopicCoverageArgs,
+} from "@digitalis/suite-base/players/IterablePlayer/shared/topicCoverage";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -880,6 +884,18 @@ export class McapIterableSource implements ISerializedIterableSource {
     const { inner } = await this.#pool.acquire(this, this.#hydrator);
     try {
       return await inner.getBackfillMessages(args);
+    } finally {
+      this.#pool.release(this);
+    }
+  }
+
+  public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    if (!this.#pool) {
+      return await this.#eagerInner?.getTopicCoverage?.(args);
+    }
+    const { inner } = await this.#pool.acquire(this, this.#hydrator);
+    try {
+      return args.abort?.aborted === true ? undefined : await inner.getTopicCoverage?.(args);
     } finally {
       this.#pool.release(this);
     }

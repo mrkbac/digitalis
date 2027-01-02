@@ -18,6 +18,7 @@ import type {
 } from "./IIterableSource";
 import { IteratorCursor } from "./IteratorCursor";
 import { abortSignalTransferHandler } from "./abortSignalTransferHandler";
+import type { CoverageSpan, TopicCoverageArgs } from "./shared/topicCoverage";
 
 /**
  * Worker-side half of WorkerIterableSource. Serialized (Uint8Array) message buffers are
@@ -41,6 +42,13 @@ export class WorkerIterableSourceWorker<MessageType = unknown> {
 
   public async setCompareOffsets(offsetsSec: readonly number[], request: number): Promise<void> {
     await this.#source.setCompareOffsets?.(offsetsSec, request);
+  }
+
+  public async getTopicCoverage(
+    args: Omit<TopicCoverageArgs, "abort">,
+    abort?: AbortSignal,
+  ): Promise<CoverageSpan[] | undefined> {
+    return await this.#source.getTopicCoverage?.({ ...args, abort });
   }
 
   public async getBackfillMessages(

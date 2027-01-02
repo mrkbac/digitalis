@@ -114,7 +114,7 @@ test(
     await connect(page);
     await waitForHistory(page, 3);
 
-    await page.getByRole("button", { name: "Pause" }).click();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
     // The pause shows with the next screen frame; until then the clock has an older time
     await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
     const pausedAt = await player.getTimestampText();
@@ -205,7 +205,7 @@ test(
   async ({ page, browserName }) => {
     await connect(page);
     await waitForHistory(page, 4);
-    await page.getByRole("button", { name: "Pause" }).click();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
     const [, durationBefore] = await readElapsed(page);
 
     const port = server.port;
@@ -215,7 +215,7 @@ test(
     await expect(statusPill(page)).toHaveAttribute("aria-label", "Live", { timeout: 15_000 });
 
     // A new session: the old history is gone and playback follows live data again
-    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
     await expect
       .poll(async () => (await readElapsed(page))[1], { timeout: 10_000 })
       .toBeLessThan(durationBefore);
@@ -261,7 +261,7 @@ test(
     while (Date.now() < end) {
       // A slow link is not a dead one
       await expect(statusPill(page)).toHaveAttribute("aria-label", "Live");
-      await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
       const pauseMs = await togglePlaybackMs(page);
       const playMs = await togglePlaybackMs(page);
       expect(Math.max(pauseMs, playMs)).toBeLessThan(TOGGLE_BUDGET_MS);

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { imageProjectionSettingsNode, pointCloudSettingsNode } from "./topics";
+import { imageProjectionSettingsNode, pointCloudSettingsNode, speedFieldOf } from "./topics";
 
 const topic = { name: "/camera/depth" };
 const fieldKeys = (config: Parameters<typeof imageProjectionSettingsNode>[1]) =>
@@ -176,5 +176,49 @@ describe("pointCloudSettingsNode computed fields", () => {
       "rgb",
       "_auto_distance",
     ]);
+  });
+});
+
+describe("speed arrows of a point cloud", () => {
+  const cloud = { name: "/radar", schemaName: "sensor_msgs/PointCloud2" };
+
+  it.each([
+    [["x", "y", "z", "intensity"], undefined],
+    [["x", "v", "velocity"], "velocity"],
+    [["x", "Doppler"], "Doppler"],
+    [["v_r", "v_r_compensated", "time"], "v_r_compensated"],
+    [["vx", "vy", "RCS"], undefined],
+  ])("guesses the speed among %s", (fields, expected) => {
+    expect(speedFieldOf({}, fields)).toBe(expected);
+  });
+
+  it("keeps the chosen field", () => {
+    expect(speedFieldOf({ speedField: "rate" }, ["velocity"])).toBe("rate");
+  });
+
+  it("shows the other settings only with arrows, and asks for a field if none fits", () => {
+    const fieldsOf = (names: string[], { speedArrows }: { speedArrows: boolean }) =>
+      pointCloudSettingsNode(cloud, names, { speedArrows }, { hasSpeedArrows: true }).fields!;
+    expect(fieldsOf(["x", "velocity"], { speedArrows: false }).speedField).toBeUndefined();
+    expect(fieldsOf(["x", "velocity"], { speedArrows: true }).speedField).toMatchObject({
+      value: "velocity",
+      error: undefined,
+    });
+    expect(fieldsOf(["x", "rcs"], { speedArrows: true }).speedField?.error).toBeDefined();
+  });
+
+  it("keeps a chosen speed field the cloud doesn't have, with an error", () => {
+    const speedField = (names: string[]) =>
+      pointCloudSettingsNode(
+        cloud,
+        names,
+        { speedArrows: true, speedField: "velocity" },
+        { hasSpeedArrows: true },
+      ).fields!.speedField;
+    expect(speedField(["x", "velocity"])?.error).toBeUndefined();
+    expect(speedField(["x", "doppler"])).toMatchObject({
+      value: "velocity",
+      error: expect.stringContaining("velocity"),
+    });
   });
 });

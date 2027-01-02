@@ -29,6 +29,7 @@ import {
 } from "@digitalis/suite-base/players/types";
 
 import { GetBackfillMessagesArgs, IteratorResult } from "../IterablePlayer/IIterableSource";
+import type { CoverageSpan, TopicCoverageArgs } from "../IterablePlayer/shared/topicCoverage";
 import type { AliasingStateProcessor } from "./AliasingStateProcessor";
 import {
   StateFactoryInput,
@@ -112,6 +113,10 @@ export class TopicAliasingPlayer implements Player {
     options?: InspectionIteratorOptions,
   ): AsyncIterableIterator<Readonly<IteratorResult>> | undefined {
     return this.#player.getInspectionIterator?.(topics, options);
+  }
+
+  public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    return await this.#player.getTopicCoverage?.(args);
   }
 
   public getBatchIterator(
