@@ -38,7 +38,7 @@ for (const { name, video, extra, depth } of samples) {
 
       expect(firstMessages.size).toBe(reader.channelsById.size);
       expect(firstMessages.get(video)).toMatchObject({
-        format: "h265",
+        format: "h264",
         data: expect.any(Uint8Array),
       });
       expect(firstMessages.get(extra)).toBeDefined();

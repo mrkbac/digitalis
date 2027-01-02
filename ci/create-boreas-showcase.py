@@ -89,7 +89,7 @@ ATTRIBUTION = (
     "University of Toronto. https://www.boreas.utias.utoronto.ca/ — CC BY 4.0. "
     f"Adapted for Digitalis from {SEQUENCE} (3D boxes annotated by the dataset authors): "
     f"{SECONDS}-second excerpt; LiDAR at its native 10 Hz with all points and fields; camera at "
-    "its native rate and resolution, H.265 encoded; radar as a Cartesian image and as a point "
+    "its native rate and resolution, H.264 encoded; radar as a Cartesian image and as a point "
     "cloud of the strongest returns; boxes as published at 5 Hz, linearly interpolated per track "
     "on the LiDAR frames in between (marked interpolated) and projected into the camera; ego "
     "driven route coloured by speed; GPS converted from UTM, altitude left unknown (the dataset's is relative); accelerations derived from the "
@@ -1076,15 +1076,17 @@ def main() -> None:
                 "do_rectify": False,
             },
         }
-        encoder = av.CodecContext.create("libx265", "w")
+        # H.264, because Chrome and Firefox on Linux often can't decode H.265.
+        encoder = av.CodecContext.create("libx264", "w")
         encoder.width, encoder.height = width, height
         encoder.pix_fmt = "yuv420p"
         encoder.time_base = Fraction(1, 12)
         encoder.framerate = Fraction(12, 1)
         encoder.options = {
-            "preset": "fast",
-            "crf": "24",
-            "x265-params": "bframes=0:keyint=12:min-keyint=12:scenecut=0:repeat-headers=1:log-level=error",
+            "preset": "slow",
+            "crf": "23",
+            "profile": "high",
+            "x264-params": "bframes=0:keyint=12:min-keyint=12:scenecut=0",
         }
 
         def annotations(t: int) -> dict:
@@ -1135,7 +1137,7 @@ def main() -> None:
                 )
             return {"circles": [], "points": points, "texts": texts}
 
-        decoder = av.CodecContext.create("hevc", "r")
+        decoder = av.CodecContext.create("h264", "r")
         pending: list[int] = []
 
         def packets_out(packets: list[av.Packet]) -> Iterator[Event]:
@@ -1143,7 +1145,7 @@ def main() -> None:
                 t = pending.pop(0)
                 data = bytes(packet)
                 if packet.is_keyframe:
-                    independent = av.CodecContext.create("hevc", "r")
+                    independent = av.CodecContext.create("h264", "r")
                     assert (
                         len(
                             independent.decode(av.Packet(data))
@@ -1161,7 +1163,7 @@ def main() -> None:
                     CompressedVideo(
                         timestamp=pb_time(t),
                         frame_id="camera",
-                        format="h265",
+                        format="h264",
                         data=data,
                     ),
                 )

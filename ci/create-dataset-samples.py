@@ -140,7 +140,7 @@ class Recording:
         fps: int,
         width: int,
         preview: Path | None = None,
-        codec: str = "h265",
+        codec: str = "h264",
         crf: int = 25,
     ) -> tuple[int, int]:
         if len(frames) < fps:
@@ -424,7 +424,7 @@ def droid(source: Path, rec: Recording, preview: Path) -> str:
     )
     return (
         "First episode of droid_100/1.0.0 (face-blurred RLDS): Put the marker in the pot. "
-        "All three recorded camera views were encoded as H.265. Matching language annotations, "
+        "All three recorded camera views were encoded as H.264. Matching language annotations, "
         "camera intrinsics and exterior-camera calibration are from https://huggingface.co/KarlP/droid. "
         "Time reconstructed at the "
         "published 15 Hz. End-effector path derived from measured Cartesian position."
@@ -755,7 +755,7 @@ def grandtour(source: Path, rec: Recording, lidar: Recording, preview: Path) -> 
             rec.ros(t, topic, JOINT, TYPES[JOINT](header(t, "base"), names, p, v, e))
     return (
         "ETH-1 (Polyterrasse), 2024-10-01-11-29-55. 60-second excerpt. The HDR camera was rectified using the published equidistant calibration. Cameras resized and "
-        "re-encoded as H.265; published ZED SDK depth resized and saved as 16-bit PNG. "
+        "re-encoded as H.264; published ZED SDK depth resized and saved as 16-bit PNG. "
         "Livox XYZ and intensity encoded with Cloudini. Static extrinsics inverted into "
         "parent-frame sensor poses for selected sensors. ANYmal and DLIO positions shifted to their own local origins. "
         "Leica prism and post-processed tightly coupled GNSS included. IMU, joint and GNSS "
@@ -1032,7 +1032,7 @@ def citrusfarm(source: Path, rec: Recording, lidar: Recording, preview: Path) ->
     )
     return (
         "01_13B_Jackal, 2023-07-18-14-26-48, 12–72 seconds from 2023-07-18 21:26:40 UTC. "
-        "Stereo RGB, monochrome and R-G-NIR resized and encoded as H.265. Thermal is 320×256 PNG. "
+        "Stereo RGB, monochrome and R-G-NIR resized and encoded as H.264. Thermal is 320×256 PNG. "
         "Thermal and depth sampled at 5 Hz. Metric ZED depth was reduced to one sample per "
         "3×3 block and rounded to millimetres. "
         "Velodyne XYZ and intensity encoded with Cloudini. IMU, magnetometer, GNSS/RTK fix "

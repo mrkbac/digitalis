@@ -51,7 +51,7 @@ describe("SampleBoreasDataSourceFactory", () => {
     expect(WorkerSerializedIterableSource).toHaveBeenCalledWith(
       expect.objectContaining({
         initArgs: {
-          url: expect.stringMatching(/boreas-showcase-v2\.mcap$/),
+          url: expect.stringMatching(/boreas-showcase-v3\.mcap$/),
         },
       }),
     );
