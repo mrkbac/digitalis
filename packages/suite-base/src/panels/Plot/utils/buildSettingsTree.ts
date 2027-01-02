@@ -130,7 +130,12 @@ function yAxisField(axis: PlotYAxis, t: MakeSeriesNode["t"]): DocumentedField {
 }
 
 /** Settings of a series drawn as a line */
-function lineFields(path: PlotPath, axis: PlotYAxis, t: MakeSeriesNode["t"]): DocumentedFields {
+function lineFields(
+  path: PlotPath,
+  axis: PlotYAxis,
+  t: MakeSeriesNode["t"],
+  xAxisVal: MakeSeriesNode["xAxisVal"],
+): DocumentedFields {
   return {
     showLine: {
       input: "boolean",
@@ -149,7 +154,31 @@ function lineFields(path: PlotPath, axis: PlotYAxis, t: MakeSeriesNode["t"]): Do
       ],
       value: path.lineInterpolation ?? "linear",
     },
+    ...(xAxisVal === "timestamp" &&
+      (path.showLine ?? true) && {
+        breakAtDropouts: {
+          input: "boolean",
+          label: t("breakAtDropouts"),
+          help: t("breakAtDropoutsHelp"),
+          value: path.breakAtDropouts ?? true,
+        },
+      }),
     yAxisId: yAxisField(axis, t),
+    yScale: {
+      input: "number",
+      label: t("seriesScale"),
+      help: t("seriesScaleHelp"),
+      value: path.yScale,
+      placeholder: "1",
+      error: path.yScale === 0 ? t("seriesScaleError") : undefined,
+    },
+    yOffset: {
+      input: "number",
+      label: t("seriesOffset"),
+      help: t("seriesOffsetHelp"),
+      value: path.yOffset,
+      placeholder: "0",
+    },
   };
 }
 
@@ -175,7 +204,7 @@ function seriesFields(
         value: path.drawAs ?? "line",
       },
     }),
-    ...(!isShading && lineFields(path, axis, t)),
+    ...(!isShading && lineFields(path, axis, t, xAxisVal)),
     timestampMethod: {
       input: "select",
       label: t("timestamp"),

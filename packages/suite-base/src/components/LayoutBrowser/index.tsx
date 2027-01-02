@@ -6,7 +6,16 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import * as _ from "lodash-es";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAsyncFn } from "@digitalis/hooks";
@@ -46,10 +55,13 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { AddIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
 import LayoutSection from "./LayoutSection";
-import { RecentlyDeletedDialog } from "./RestoreDialog";
 import { createEmptyLayout } from "./emptyLayout";
 import classes from "./index.module.css";
 import { useShareLayoutDialog } from "./useShareLayoutDialog";
+
+const RecentlyDeletedDialog = lazy(async () => ({
+  default: (await import("./RestoreDialog")).RecentlyDeletedDialog,
+}));
 
 const log = Logger.getLogger(__filename);
 
@@ -325,12 +337,14 @@ export default function LayoutBrowser(): React.JSX.Element {
       {promptModal}
       {shareDialog}
       {isDeletedOpen && restorableStorage && (
-        <RecentlyDeletedDialog
-          storage={restorableStorage}
-          onClose={() => {
-            setIsDeletedOpen(false);
-          }}
-        />
+        <Suspense fallback={undefined}>
+          <RecentlyDeletedDialog
+            storage={restorableStorage}
+            onClose={() => {
+              setIsDeletedOpen(false);
+            }}
+          />
+        </Suspense>
       )}
       {templateMenuAnchor && (
         <LayoutTemplateMenu

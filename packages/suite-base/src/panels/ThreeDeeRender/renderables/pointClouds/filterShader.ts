@@ -22,19 +22,23 @@ import {
   expressionNodes,
   fieldComparison,
   fieldsFunction,
-  filterMatches,
+  comparisonsTruth,
+  isBareField,
   isCondition,
   isReducer,
   pointPath,
   filterRange,
   numberFunction,
+  needsBoth,
   onlyModifiers,
+  opposite,
   type MessagePathBinaryOperator,
   type MessagePathExpression,
   type MessagePathFilter,
   type MessagePathModifier,
   type FilterRange,
   type OperatorType,
+  type Wanted,
   type PointWordType,
 } from "@digitalis/message-path";
 
@@ -514,8 +518,12 @@ function fieldRangeCode(
   return { key: name, build: (read, param) => inRange(orderOf(type, read(name).toVar()), param) };
 }
 
-/** A value on its own in `not`, `and` and `or`: neither 0 nor NaN */
-function truthCode(writer: Writer, { path, modifiers }: MessagePathFilter): Part<Bool> | undefined {
+/** A value on its own: neither 0 nor NaN */
+function truthCode(
+  writer: Writer,
+  { path, modifiers }: MessagePathFilter,
+  wanted: Wanted,
+): Part<Bool> | undefined {
   // Also not in another frame, where a number is hardly ever exactly 0
   if (path.length !== 1 || modifiers) {
     return undefined;
@@ -529,13 +537,12 @@ function truthCode(writer: Writer, { path, modifiers }: MessagePathFilter): Part
     hi: Infinity,
     isInverted: false,
   });
-  return (
-    isNotZero &&
+  const isSet = isNotZero &&
     isNumber && {
       key: `set ${isNumber.key}`,
-      build: (...inputs) => isNotZero.build(...inputs).and(isNumber.build(...inputs)),
-    }
-  );
+      build: (...inputs: Inputs) => isNotZero.build(...inputs).and(isNumber.build(...inputs)),
+    };
+  return wantedCode(isSet, wanted);
 }
 
 type Inputs = Parameters<Part<Bool>["build"]>;
@@ -710,41 +717,64 @@ const SWAPPED: Partial<Record<MessagePathBinaryOperator, OperatorType>> = {
   ">=": "<=",
 };
 
-/** Whether an expression like `x - 1<y` is true for a point */
-function conditionCode(writer: Writer, node: MessagePathExpression): Part<Bool> | undefined {
+/** `part` itself, or its opposite if what makes it false is wanted */
+function wantedCode(part: Part<Bool> | undefined, wanted: Wanted): Part<Bool> | undefined {
+  return part && wanted === "false"
+    ? { key: `not(${part.key})`, build: (...inputs) => part.build(...inputs).not() }
+    : part;
+}
+
+/** `op` between operands that are each for the same `wanted` */
+function logicCode(
+  op: "and" | "or",
+  operands: readonly (Part<Bool> | undefined)[],
+  wanted: Wanted,
+): Part<Bool> | undefined {
+  const parts = operands.filter((operand) => operand != undefined);
+  const isBoth = needsBoth(op, wanted);
+  return parts.length < operands.length
+    ? undefined
+    : {
+        key: `${isBoth ? "and" : "or"}(${parts.map(({ key }) => key).join()})`,
+        build: (...inputs) =>
+          parts
+            .map(({ build }) => build(...inputs))
+            .reduce((a, b) => (isBoth ? a.and(b) : a.or(b))),
+      };
+}
+
+/** Whether an expression like `x - 1<y` is `wanted` for a point, as in `pointFilterMask` */
+function conditionCode(
+  writer: Writer,
+  node: MessagePathExpression,
+  wanted: Wanted,
+): Part<Bool> | undefined {
   if (node.kind === "modified" && node.modifiers.length === 0) {
-    return conditionCode(writer, node.expression);
+    return conditionCode(writer, node.expression, wanted);
   }
   if (node.kind === "unary" && node.op === "not") {
-    const operand = conditionCode(writer, node.operand);
-    return (
-      operand && {
-        key: `not(${operand.key})`,
-        build: (...inputs) => operand.build(...inputs).not(),
-      }
-    );
+    return conditionCode(writer, node.operand, opposite(wanted));
   }
   if (node.kind !== "binary" || !isCondition(node)) {
     return undefined; // whether a number is 0
   }
   const { op, left, right } = node;
   if (op === "and" || op === "or") {
-    const [a, b] = [conditionCode(writer, left), conditionCode(writer, right)];
-    return (
-      a &&
-      b && {
-        key: `${op}(${a.key},${b.key})`,
-        build: (...inputs) => {
-          const [x, y] = [a.build(...inputs), b.build(...inputs)];
-          return op === "and" ? x.and(y) : x.or(y);
-        },
-      }
-    );
+    const operands = [left, right].map((each) => conditionCode(writer, each, wanted));
+    return logicCode(op, operands, wanted);
   }
   const comparison = fieldComparison(node);
   if (comparison) {
-    return filterCode(writer, comparison);
+    return filterCode(writer, comparison, wanted);
   }
+  return wantedCode(comparisonCode(writer, node), wanted);
+}
+
+/** Whether a comparison with something calculated is true for a point */
+function comparisonCode(
+  writer: Writer,
+  { op, left, right }: Extract<MessagePathExpression, { kind: "binary" }>,
+): Part<Bool> | undefined {
   const bound = constantOf(right);
   if (bound != undefined) {
     return numberRangeCode(writer, expressionNumberCode(writer, left), op as OperatorType, bound);
@@ -788,29 +818,22 @@ function numberRangeCode(
   };
 }
 
-function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | undefined {
+function filterCode(
+  writer: Writer,
+  filter: MessagePathFilter,
+  wanted: Wanted = "true",
+): Part<Bool> | undefined {
   if (filter.expression) {
-    return conditionCode(writer, filter.expression);
+    return conditionCode(writer, filter.expression, wanted);
   }
   const { logic } = filter;
   if (logic) {
-    const operands = logic.operands.map((operand) =>
-      !operand.expression && !operand.logic && operand.operator == undefined
-        ? truthCode(writer, operand)
-        : filterCode(writer, operand),
-    );
-    const parts = operands.filter((operand) => operand != undefined);
-    return parts.length < operands.length
-      ? undefined
-      : {
-          key: `${logic.op}(${parts.map(({ key }) => key).join()})`,
-          build: (...inputs) => {
-            const results = parts.map(({ build }) => build(...inputs));
-            return logic.op === "not"
-              ? results[0]!.not()
-              : results.reduce((a, b) => (logic.op === "and" ? a.and(b) : a.or(b)));
-          },
-        };
+    const operandsWanted = logic.op === "not" ? opposite(wanted) : wanted;
+    const operands = logic.operands.map((operand) => filterCode(writer, operand, operandsWanted));
+    return logic.op === "not" ? operands[0] : logicCode(logic.op, operands, wanted);
+  }
+  if (isBareField(filter)) {
+    return truthCode(writer, filter, wanted);
   }
   const inFrame = comparisonInFrame(filter);
   const { path, modifiers: steps = [] } = inFrame?.comparison ?? filter;
@@ -823,7 +846,7 @@ function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | und
   const isIncomplete = filter.value === undefined || filter.isEnum === true;
   const isKnown = path.length === 1 && (inFrame ? AXES.includes(path[0]!) : writer.has(path[0]!));
   if (isIncomplete || (path.length > 0 && !isKnown)) {
-    const matches = filterMatches(filter, {});
+    const matches = comparisonsTruth(filter, {}) === (wanted === "true");
     return { key: matches ? "yes" : "no", build: () => bool(matches) };
   }
   const range = filterRange(filter);
@@ -831,13 +854,16 @@ function filterCode(writer: Writer, filter: MessagePathFilter): Part<Bool> | und
     return undefined;
   }
   if (!inFrame && path.length === 1 && modifiers.length === 0) {
-    return fieldRangeCode(writer, path[0]!, range);
+    return wantedCode(fieldRangeCode(writer, path[0]!, range), wanted);
   }
   const number = numberCode(writer, path, modifiers, inFrame?.frame);
   if (!number) {
     return undefined;
   }
-  return numberRangeCode(writer, number, filter.operator!, Number(filter.value));
+  return wantedCode(
+    numberRangeCode(writer, number, filter.operator!, Number(filter.value)),
+    wanted,
+  );
 }
 
 function codeOf<T>(writer: Writer, part: Part<T> | undefined, types: ShaderFields) {

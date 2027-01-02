@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/* A frame around the whole panel, seen from afar, that leaves the panel usable */
+.root {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 6px;
+  border: 1px dashed var(--text-secondary);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  background-color: var(--overlay-background);
+  color: var(--overlay-text);
+  font-family: inherit;
+  font-size: var(--font-small);
+  font-weight: var(--weight-medium);
+  pointer-events: auto;
+
+  @media (pointer: coarse) {
+    height: 44px;
+    padding: 0 12px;
+  }
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

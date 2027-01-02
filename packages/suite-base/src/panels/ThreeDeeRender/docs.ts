@@ -57,6 +57,16 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "See what moves in a radar point cloud",
+      intro: "Draw the speed of each point as an arrow.",
+      steps: [
+        "Open the point cloud in **Settings › Topics**.",
+        "Switch **Speed arrows** on.",
+        "Check **Speed field**, e.g. `velocity`.",
+        "Set **Filter** to e.g. `{velocity.abs()>1}` to hide what stands still.",
+      ],
+    },
+    {
       title: "Load a robot model from a URDF file",
       intro: "Robot description topics show on their own. Add a file for anything else.",
       steps: [

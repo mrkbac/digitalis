@@ -229,6 +229,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
   #startTime?: Time;
   /** Latest time seen */
   #endTime?: Time;
+  /** Paused since panels were shown `#endTime`, which was the time they were live at. */
+  #isEndOutdated = false;
   /* The most recent published time, if available */
   #clockTime?: Time;
   /* Flag indicating if the server publishes time messages */
@@ -1388,6 +1390,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
       }
       this.#startTime = this.#seekableStart(latest);
       this.#endTime = latest;
+      this.#isEndOutdated = false;
       currentTime = this.#historyCursor ?? latest;
       this.#updateHistoryAlerts();
     }
@@ -1757,7 +1760,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
       this.#sendPlaybackControl();
       return;
     }
-    this.#historyCursor ??= this.#getCurrentTime();
+    if (this.#historyCursor == undefined) {
+      this.#historyCursor = this.#getCurrentTime();
+      this.#isEndOutdated = true;
+    }
     this.#stopHistoryTick();
     this.#emitState();
   }
@@ -1782,7 +1788,9 @@ export default class FoxgloveWebSocketPlayer implements Player {
     }
     // While reviewing, the timeline's end is updated once a second (#emitLiveData): a seek to
     // exactly the end panels were shown means the newest data. A later time is meant as it is.
-    const shownEnd = this.#endTime;
+    // Until the pause itself is shown, that end is just when the last live message came: a pause at
+    // that message seeks to it.
+    const shownEnd = this.#isEndOutdated ? undefined : this.#endTime;
     this.#seekHistory(
       shownEnd != undefined && compare(time, shownEnd) === 0 ? this.#getCurrentTime() : time,
     );

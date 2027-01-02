@@ -32,9 +32,10 @@ import { MuteIcon } from "@digitalis/theme/src/icons";
 
 import {
   AlertSnapshot,
-  getAlertRule,
+  getAlerts,
   getNotificationPermission,
   hasAlert,
+  isAlerting,
   playAlertSound,
   requestNotificationPermission,
   sendTestAlert,
@@ -44,6 +45,15 @@ import { INDICATOR_BUTTONS } from "./buttons";
 import { getMatchingRule } from "./getMatchingRule";
 import { buildSettingsTree, settingsActionReducer } from "./settings";
 import { IndicatorAlertSound, IndicatorProps, RawValueIndicator } from "./types";
+
+function toRawValue(value: unknown): RawValueIndicator {
+  return typeof value === "boolean" ||
+    typeof value === "number" ||
+    typeof value === "bigint" ||
+    typeof value === "string"
+    ? value
+    : undefined;
+}
 
 export function Indicator({ context }: IndicatorProps): React.JSX.Element {
   const [config, setConfig] = useState(() =>
@@ -55,7 +65,7 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
 
   const [state, dispatch] = useReducer(stateReducer, config, initialState);
 
-  const { error, latestMatchingQueriedData, parsedPath } = state;
+  const { error, frame, latestMatchingQueriedData, parsedPath } = state;
 
   // Drop a field from the topic list to show it
   useReplacePathDrop(context, setConfig);
@@ -153,42 +163,45 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
     onRender,
   });
 
-  const rawValue = useMemo((): RawValueIndicator => {
-    const value = latestMatchingQueriedData;
-    return typeof value === "boolean" ||
-      typeof value === "number" ||
-      typeof value === "bigint" ||
-      typeof value === "string"
-      ? value
-      : undefined;
-  }, [latestMatchingQueriedData]);
+  const rawValue = toRawValue(latestMatchingQueriedData);
 
   const matchingRule = useMemo(() => getMatchingRule(rawValue, rules), [rawValue, rules]);
 
   // Alert only on transitions into a rule; seeks, rule edits and missing data just reset the baseline.
   const prevSnapshot = useRef<AlertSnapshot | undefined>(undefined);
+  const prevFrame = useRef(frame);
   useEffect(() => {
-    const snapshot: AlertSnapshot = {
-      ruleIndex:
-        rawValue == undefined ? undefined : matchingRule ? rules.indexOf(matchingRule) : -1,
-      rules,
+    const isNewFrame = frame !== prevFrame.current;
+    prevFrame.current = frame;
+    const checksAll = isNewFrame && rules.some(isAlerting);
+    const values = (checksAll ? (frame?.values ?? []) : []).map(({ value, receiveTime }) => ({
+      value: toRawValue(value),
+      receiveTime,
+    }));
+    const { alerts, snapshot } = getAlerts(
+      prevSnapshot.current,
       // the reducer's path, which updates together with rawValue (config.path changes a render earlier)
-      path: state.path,
-      seekCount,
-    };
-    const alertRule = getAlertRule(prevSnapshot.current, snapshot);
+      { rules, path: state.path, seekCount },
+      // rawValue also changes without a message, e.g. with a variable: that is now, at no message
+      [...values, { value: rawValue, receiveTime: undefined }],
+    );
     prevSnapshot.current = snapshot;
-    if (alertRule == undefined || alertsMuted) {
-      return;
-    }
-    playAlertSound(alertRule.alertSound);
-    if (alertRule.alertNotify === true) {
-      showAlertNotification(config.path, alertRule.label, notificationTag);
+    for (const [rule, receiveTime] of alerts) {
+      if (!alertsMuted) {
+        playAlertSound(rule.alertSound);
+        if (rule.alertNotify === true) {
+          showAlertNotification(config.path, rule.label, notificationTag);
+        }
+      }
+      if (rule.alertPause === true && context.unstable_pausePlayback?.(receiveTime) === true) {
+        break; // later alerts come once playback goes on
+      }
     }
   }, [
     alertsMuted,
     config.path,
-    matchingRule,
+    context,
+    frame,
     notificationTag,
     rawValue,
     rules,

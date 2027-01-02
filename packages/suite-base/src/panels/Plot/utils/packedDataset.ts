@@ -2,6 +2,7 @@
 
 import type { Dataset } from "../types";
 import type { Datum, OriginalValue } from "./datum";
+import { drawnY } from "./seriesTransform";
 
 /**
  * A dataset with its points in columns, to pass it between threads. Points as objects are copied
@@ -41,9 +42,20 @@ export function packDataset({ data, ...style }: Dataset): PackedDataset {
   return { ...style, points: { x, y, values } };
 }
 
+/** The dataset as the chart draws it: with points as objects, moved by its transform */
 export function unpackDataset(dataset: Dataset | PackedDataset): Dataset {
   if (!("points" in dataset)) {
-    return dataset;
+    const { transform, data } = dataset;
+    return transform
+      ? {
+          ...dataset,
+          data: data.map((datum) => ({
+            ...datum,
+            y: drawnY(transform, datum.y),
+            value: datum.value ?? datum.y,
+          })),
+        }
+      : dataset;
   }
   const {
     points: { x, y, values },
@@ -51,7 +63,7 @@ export function unpackDataset(dataset: Dataset | PackedDataset): Dataset {
   } = dataset;
   const data = new Array<Pick<Datum, "x" | "y" | "value">>(x.length);
   for (let i = 0; i < x.length; i++) {
-    data[i] = { x: x[i]!, y: y[i]!, value: values ? values[i]! : y[i]! };
+    data[i] = { x: x[i]!, y: drawnY(style.transform, y[i]!), value: values ? values[i]! : y[i]! };
   }
   return { ...style, data };
 }

@@ -77,7 +77,7 @@ const docs: PanelDocs = {
         "Add `.points[:]` to the topic, e.g. `/lidar.points[:]`.",
         "Keep only some points with a filter: `/lidar.points[:]{intensity>10}`.",
         "Read a field: `/lidar.points[:]{intensity>10}.z`.",
-        "Get one number for a plot: `array(/lidar.points[:]{intensity>10}.z).min()`.",
+        "Get one number for a plot: `/lidar.points[:]{intensity>10}.z.min()`.",
       ],
     },
     {
@@ -98,6 +98,10 @@ const docs: PanelDocs = {
         ["From the end", "`/joint_states.position[-1]` is the last element."],
         ["A range", "`/joint_states.position[0:2]` is the first three. Both ends are included."],
         ["Every element", "`/detections.objects[:].score`"],
+        [
+          "Count or combine a range",
+          "`/detections.objects[:].length()` or `/detections.objects[:].score.max()`. If the elements are texts or lists, `.length()` is that of each one. `array(/a.names[:]).length()` counts them.",
+        ],
         ["Special characters", 'Put the name in quotes: `/a."my field"`. Backticks work too.'],
         ["List of values", "`[/a.x, /a.y, 0]`, e.g. for `[/a.x, /a.y].norm()`."],
       ],
@@ -120,14 +124,24 @@ const docs: PanelDocs = {
         ],
         ["Functions", "Work too, e.g. `/a{x.abs()<2}.y`, but not other topics."],
         ["Math", "Fields can be compared and calculated with: `/a{x - 1<y * 2}.z`."],
-        ["Missing field", "`/a{error==null}.x`, or `/a{error!=null}.x` for a present one."],
-        ["On or off", "In `and`, `or` and `not`, a field alone is true unless false, 0 or empty."],
+        [
+          "Missing field",
+          "`/a{error==null}.x`, or `/a{error!=null}.x` for a present one. Nothing else matches it, also not with `not`.",
+        ],
+        [
+          "On or off",
+          "A field alone is true unless it is false, 0 or an empty text: `/detections.objects[:]{visible}.id`.",
+        ],
+        [
+          "Compared with the whole list",
+          "`/detections.objects[:]{score==score.max()}.id`. `score.max()` is the largest `score` of all.",
+        ],
       ],
     },
     {
       title: "Point clouds",
       items: [
-        ["Count", "`array(/lidar.points[:]{z<2}).length()` is how many points match."],
+        ["Count", "`/lidar.points[:]{z<2}.length()` is how many points match."],
         ["Distance from the sensor", "`/lidar.points[:]{.norm()<20}.intensity`"],
         ["Inside a box", "`/lidar.points[:]{x.abs()<1.2 and y.abs()<0.6}.z`"],
         [

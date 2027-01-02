@@ -309,6 +309,20 @@ export const threeDee = {
   computedFields: "Computed fields",
   computedFieldsHelp:
     'Extra fields to color by and to filter, separated by semicolons: `.norm(); height = z + 1.8`. Written like a message path, also `.in("map").z`. `t.min()` is the smallest of the whole scan: `age = t - t.min()`. The name is optional.',
+  speedArrows: "Speed arrows",
+  speedArrowsHelp:
+    "Draws an arrow on each point for the speed a radar measured. Orange moves away from the sensor, blue toward it. Above 500,000 points, hidden ones included, only some get an arrow.",
+  speedField: "Speed field",
+  speedFieldHelp:
+    "Speed along the line from the sensor to the point, in m/s, positive away from the sensor. A computed field can turn it round, `away = 0 - v`, or make it of two parts, `away = (x * vx + y * vy) / .norm(x, y)`.",
+  speedFieldMissing: "No field looks like a speed. Choose one.",
+  speedFieldNotInCloud: "The cloud has no field {{field}}. Choose another one.",
+  speedArrowSeconds: "Arrow length (s)",
+  speedArrowSecondsHelp: "Each arrow is as long as its point moves in this time.",
+  speedOriginFrame: "Sensor frame",
+  speedOriginFrameHelp:
+    "Arrows point away from or toward the origin of this frame. Choose the radar's frame if the cloud is in another one, e.g. `base_link`.",
+  speedOriginFrameOwn: "Frame of the cloud",
   pointSizeHelp: "Point size in pixels.",
   cubeSizeHelp: "Edge length of each cube, in meters.",
   sphereSizeHelp: "Diameter of each sphere, in meters.",

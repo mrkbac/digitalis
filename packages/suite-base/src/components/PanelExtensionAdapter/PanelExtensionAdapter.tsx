@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { compare, fromSec, toSec } from "@foxglove/rostime";
+import { compare, fromSec, isGreaterThan, isLessThan, toSec } from "@foxglove/rostime";
 import { current, isDraft, produce } from "immer";
 import {
   CSSProperties,
@@ -79,6 +79,7 @@ import {
 } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
 import { assertNever } from "@digitalis/suite-base/util/assertNever";
+import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { useTheme } from "@digitalis/theme";
@@ -101,6 +102,9 @@ import { useSubscribeMessageRange } from "./useSubscribeMessageRange";
 
 /** How long a panel may take to save its initial state, see initialStateUntilRef. */
 const INITIAL_STATE_MAX_MS = 5000;
+
+/** Where panels paused the player state they were shown: of several at once, the earliest wins. */
+const pausedAt = new WeakMap<object, Time>();
 
 const log = Logger.getLogger(__filename);
 
@@ -199,6 +203,8 @@ function PanelExtensionAdapter(
   //
   // This getter allows the extension context to remain stable through pipeline changes
   const getMessagePipelineContext = useMessagePipelineGetter();
+  // A ref: a change of the syncing setting must not initialize the panel again
+  const postBroadcastRef = useLatest(usePostBroadcast());
 
   // A hidden panel (inactive tab, behind a maximized panel) doesn't re-render for every pipeline
   // update: a pipeline subscription below batches its frames, and it reads the pipeline when it
@@ -1011,6 +1017,28 @@ function PanelExtensionAdapter(
         return await getMessagePipelineContext().getMessageAtTime(topic, time);
       },
 
+      unstable_pausePlayback: (at) => {
+        const ctx = getMessagePipelineContext();
+        const { activeData } = ctx.playerState;
+        if (!isMounted() || activeData?.isPlaying !== true || !ctx.pausePlayback) {
+          return false;
+        }
+        const { currentTime } = activeData;
+        const time = at == undefined || isGreaterThan(at, currentTime) ? currentTime : at;
+        const earlier = pausedAt.get(activeData);
+        if (earlier && !isLessThan(time, earlier)) {
+          return true;
+        }
+        pausedAt.set(activeData, time);
+        ctx.pausePlayback();
+        if (at) {
+          // Also at the current time: live data received since has the same time or a later one
+          ctx.seekPlayback?.(time);
+        }
+        postBroadcastRef.current({ type: "pause", time });
+        return true;
+      },
+
       unstable_setStepTopic: (topic: string | undefined) => {
         if (isMounted()) {
           setNamedStepTopic({ topic });
@@ -1085,6 +1113,7 @@ function PanelExtensionAdapter(
     panelId,
     updatePanelSettingsTree,
     setDefaultPanelTitle,
+    postBroadcastRef,
     setMessagePathDropConfig,
     subscribeMessageRange,
     setAlert,
@@ -1213,6 +1242,8 @@ function PanelExtensionAdapter(
       updatePanelSettingsEditor: ifCurrent(ctx.updatePanelSettingsEditor),
       setDefaultPanelTitle: ifCurrent(ctx.setDefaultPanelTitle),
       unstable_setAlert: ctx.unstable_setAlert && ifCurrent(ctx.unstable_setAlert),
+      unstable_pausePlayback: (at) =>
+        isCurrentInstance && ctx.unstable_pausePlayback?.(at) === true,
       unstable_setStepTopic: ctx.unstable_setStepTopic && ifCurrent(ctx.unstable_setStepTopic),
       unstable_setMessagePathDropConfig: ifCurrent(ctx.unstable_setMessagePathDropConfig),
       unstable_subscribeMessageRange: subscribeInstanceRange,

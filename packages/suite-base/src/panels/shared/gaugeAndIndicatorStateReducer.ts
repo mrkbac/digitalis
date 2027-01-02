@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { Time } from "@foxglove/rostime";
+
 import {
   constantPathValues,
   isConstantPath,
@@ -54,6 +56,7 @@ function readMessages(
   let messageWithoutValue = state.messageWithoutValue;
   let latestMatchingQueriedData = state.latestMatchingQueriedData;
   let latestMessage = state.latestMessage;
+  const frameValues: { value: unknown; receiveTime: Time }[] = [];
   for (const message of messages) {
     if (message.topic !== filledInPath.topicName) {
       continue;
@@ -66,6 +69,7 @@ function readMessages(
       latestMatchingQueriedData = data;
       latestMessage = message;
       messageWithoutValue = undefined;
+      frameValues.push({ value: data, receiveTime: message.receiveTime });
     } else {
       messageWithoutValue = message;
     }
@@ -76,6 +80,11 @@ function readMessages(
     latestMessage,
     latestMatchingQueriedData,
     messageWithoutValue,
+    // The same frame again, e.g. for a changed color scheme, brings nothing new
+    frame:
+      frameValues.length === 0 || messages === state.frame?.messages
+        ? state.frame
+        : { messages, values: frameValues },
     error: undefined,
   };
 }

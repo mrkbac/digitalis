@@ -42,7 +42,7 @@ describe("parsePointFilter", () => {
     ["{intensty>10}", "{«intensty»>10}"],
     ["{z<2}{nope>1}", "{z<2}{«nope»>1}"],
     ["{z<}", "{z<«}»"],
-    ["{z}", "«{z}»"],
+    ["{z - 1}", "«{z - 1}»"],
     ["{z.@nope<1}", "{z«.@nope»<1}"],
     ["{z<HIGH}", "{z<«HIGH»}"],
     ["{z<2}.x", "{z<2}.«x»"],
@@ -65,7 +65,7 @@ describe("parsePointFilter", () => {
   it.each([
     ["{z<}", 'Unexpected "}"'],
     ["{z<2}{nope>1}", "No such field: nope"],
-    ["{z}", "The filter {z} is not finished"],
+    ["{z - 1}", "The filter {z - 1} is not finished"],
     ["{@max(x, nope)>1}", "No such field: nope"],
     ['{@norm("x", "y")>1}', 'No such field: "x"'],
     ["{points[:]{z<HIGH}.x.@min<x}", "Compare with a number, a $variable or a field, not HIGH"],

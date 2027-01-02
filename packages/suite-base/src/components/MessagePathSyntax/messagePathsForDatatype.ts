@@ -26,9 +26,14 @@ import {
   FLOAT64_STRUCTURE,
   POINTS,
   filterComparisons,
-  isCondition,
   isArrayReducer,
+  isBareField,
+  isListFunction,
+  isNumericStructure,
+  isRange,
   isReducingStep,
+  isTest,
+  resultOfList,
   mapExpression,
   ofAllPoints,
   isTopicArg,
@@ -376,14 +381,64 @@ function isPointStructure(item: MessagePathStructureItem | undefined): boolean {
   return item?.structureType === "message" && (item.isOpen === true || item.isInFrame === true);
 }
 
-/** What follows the field of a comparison, without functions like `.@min` of all points */
+/** Whether what follows `parts` is an element of a list, whose filters can use the whole list */
+const isListElement = (parts: readonly MessagePathPart[]): boolean =>
+  parts.findLast((part) => part.type !== "filter")?.type === "slice";
+
+/** What follows the field of a comparison, without functions like `.@min` of the whole list */
 function checkedSteps(
   { path, modifiers = [] }: MessagePathFilter,
   item: MessagePathStructureItem | undefined,
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
+  isElement: boolean,
 ): NonNullable<MessagePathFilter["modifiers"]> {
-  return isPointStructure(item)
-    ? modifiers.filter((step, i) => path.length + i === 0 || !isArrayReducer(step))
-    : modifiers;
+  if (isPointStructure(item)) {
+    return modifiers.filter((step, i) => path.length + i === 0 || !isArrayReducer(step));
+  }
+  const fields = path.map((name): MessagePathPart => ({ type: "name", name, repr: name }));
+  return item && isElement ? withoutListFunctions(item, modifiers, fields) : modifiers;
+}
+
+/** `steps` after `before`, without those like `.max()` that are for the list of such numbers */
+function withoutListFunctions<T extends MessagePathPart>(
+  item: MessagePathStructureItem,
+  steps: readonly T[],
+  before: readonly MessagePathPart[] = [],
+): T[] {
+  const index = steps.findIndex(isArrayReducer);
+  const field = [...before, ...steps.slice(0, index)];
+  return index >= 0 && !field.some(isRange) && isNumericStructure(structureAt(item, field))
+    ? steps.filter((step) => !isArrayReducer(step))
+    : [...steps];
+}
+
+const structureAt = (item: MessagePathStructureItem, parts: readonly MessagePathPart[]) => {
+  const { valid, structureItem } = traverseStructure(item, parts);
+  return valid ? structureItem : undefined;
+};
+
+/** `(a - b).max()` in the filter of a list as `a - b`, if that is a number for each element */
+function ofOneElement(
+  node: MessagePathExpression,
+  item: MessagePathStructureItem,
+): MessagePathExpression {
+  if (node.kind === "path") {
+    return { ...node, messagePath: withoutListFunctions(item, node.messagePath) };
+  }
+  const isOfNumbers =
+    node.kind === "modified" &&
+    node.modifiers.some(isArrayReducer) &&
+    ![...expressionNodes(node.expression)].some(
+      (each) =>
+        each.kind === "array" ||
+        (each.kind === "call" && each.name === "array") ||
+        (each.kind === "path" &&
+          (each.messagePath.some(isRange) ||
+            !isNumericStructure(structureAt(item, each.messagePath)))),
+    );
+  return isOfNumbers
+    ? { ...node, modifiers: node.modifiers.filter((step) => !isArrayReducer(step)) }
+    : node;
 }
 
 const NO_STREAM = { streamModifiers: false };
@@ -393,9 +448,15 @@ function filterExpressionProblem(
   written: MessagePathExpression,
   item: MessagePathStructureItem,
   frameSource: MessagePathStructureItem | undefined,
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
+  isElement: boolean,
 ): MessagePathProblem | undefined {
   const isPoint = isPointStructure(item);
-  const expression = isPoint ? mapExpression(written, ofAllPoints) : written;
+  const expression = isPoint
+    ? mapExpression(written, ofAllPoints)
+    : isElement
+      ? mapExpression(written, (node) => ofOneElement(node, item))
+      : written;
   const arrays = new Set<MessagePathExpression>();
   for (const path of expressionPaths(expression)) {
     const { topicName, topicNameRepr, messagePath } = path;
@@ -436,7 +497,6 @@ function filterExpressionProblem(
     if (element.structureType !== "primitive") {
       return { message: "Pick a field that is a number, text or boolean", loc };
     }
-    const isRange = (part: MessagePathPart) => part.type === "slice" && part.start !== part.end;
     if (isPoint) {
       // Each field stands for the numbers of all points, one of which is compared at a time
       if (parts === messagePath || !slice || isRange(slice)) {
@@ -451,7 +511,7 @@ function filterExpressionProblem(
         const message = "Put a function around some of the points, like mean(array(points[0:9].x))";
         return { message, loc };
       }
-    } else if (structureItem.structureType === "array" || messagePath.some(isRange)) {
+    } else if (structureItem.structureType === "array" || givesSeveral(item, messagePath)) {
       arrays.add(path);
     }
   }
@@ -517,7 +577,7 @@ function traverseWithFrame(
   if (!structureItem) {
     return { valid: false, msgPathPart: undefined, structureItem: undefined };
   }
-  for (const msgPathPart of messagePath) {
+  for (const [index, msgPathPart] of messagePath.entries()) {
     if (!structureItem) {
       return { valid: false, msgPathPart, structureItem };
     }
@@ -538,8 +598,13 @@ function traverseWithFrame(
     } else if (msgPathPart.type === "filter") {
       if (msgPathPart.expression) {
         if (
-          !isCondition(msgPathPart.expression) ||
-          filterExpressionProblem(msgPathPart.expression, structureItem, frameSource) != undefined
+          !isTest(msgPathPart.expression) ||
+          filterExpressionProblem(
+            msgPathPart.expression,
+            structureItem,
+            frameSource,
+            isListElement(messagePath.slice(0, index)),
+          ) != undefined
         ) {
           return { valid: false, msgPathPart, structureItem };
         }
@@ -559,11 +624,9 @@ function traverseWithFrame(
         continue;
       }
       for (const comparison of filterComparisons(msgPathPart)) {
-        // Inside `not`, `and` and `or` a bare field is a truth test
         const complete =
           // eslint-disable-next-line @digitalis/strict-equality
-          comparison.value !== undefined ||
-          (msgPathPart.logic != undefined && comparison.operator == undefined);
+          comparison.value !== undefined || isBareField(comparison);
         if (
           // A function like `{@norm<2}` can also take an array
           (structureItem.structureType !== "message" && !comparison.modifiers) ||
@@ -583,7 +646,8 @@ function traverseWithFrame(
           }
         }
         let comparisonFrame = frameSource;
-        for (const modifier of checkedSteps(comparison, structureItem)) {
+        const isElement = isListElement(messagePath.slice(0, index));
+        for (const modifier of checkedSteps(comparison, structureItem, isElement)) {
           if (modifier.type === "name") {
             currentItem =
               currentItem.structureType === "message"
@@ -610,7 +674,12 @@ function traverseWithFrame(
         }
       }
     } else if (msgPathPart.type === "modifier") {
-      const next = modifierResultStructure(msgPathPart, structureItem);
+      const next =
+        modifierResultStructure(msgPathPart, structureItem) ??
+        (isListFunction(msgPathPart) &&
+        givesSeveral(initialStructureItem, messagePath.slice(0, index))
+          ? resultOfList(msgPathPart, structureItem)
+          : undefined);
       if (!next || (msgPathPart.name === IN_FRAME && !hasFrame(frameSource))) {
         return { valid: false, msgPathPart, structureItem };
       }
@@ -631,6 +700,28 @@ function traverseWithFrame(
     }
   }
   return { valid: true, msgPathPart: undefined, structureItem };
+}
+
+/**
+ * Whether `parts` give several values from `item`: a slice does, unless a function like `.length()`
+ * that fits none of them takes them all.
+ */
+export function givesSeveral(
+  item: MessagePathStructureItem | undefined,
+  parts: readonly MessagePathPart[],
+): boolean {
+  const slice = parts.findLastIndex(isRange);
+  return (
+    slice >= 0 &&
+    !parts.some((part, i) => {
+      const each =
+        i > slice && isListFunction(part) ? traverseStructure(item, parts.slice(0, i)) : undefined;
+      return (
+        each?.structureItem != undefined &&
+        modifierResultStructure(part as MessagePathModifier, each.structureItem) == undefined
+      );
+    })
+  );
 }
 
 /** The modifier probably meant by one that is unknown for `input`, e.g. `.rond(2)`. */
@@ -662,15 +753,21 @@ export function traversalProblem(
   const part = messagePath[index];
   if (part?.type === "filter" && part.expression && structureItem) {
     return (
-      (isCondition(part.expression)
-        ? filterExpressionProblem(part.expression, structureItem, frameSource)
+      (isTest(part.expression)
+        ? filterExpressionProblem(
+            part.expression,
+            structureItem,
+            frameSource,
+            isListElement(messagePath.slice(0, index)),
+          )
         : undefined) ?? { loc: part.loc }
     );
   }
   if (part?.type === "filter" && msgPathPart === part) {
     for (const comparison of filterComparisons(part)) {
       const { path, nameLoc } = comparison;
-      const modifiers = checkedSteps(comparison, structureItem);
+      const isElement = isListElement(messagePath.slice(0, index));
+      const modifiers = checkedSteps(comparison, structureItem, isElement);
       let start = nameLoc;
       const fields = path.map((name): MessagePathPart => {
         const loc = { start, end: start + name.length };

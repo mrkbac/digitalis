@@ -33,6 +33,10 @@ type Props = Immutable<{
   hoveredValuesBySeriesIndex?: string[];
   /** Whether series paths may end in a time-series modifier like `.@derivative` */
   supportsStreamModifiers: boolean;
+  /** The series scaled by hand right now */
+  adjustingIndex?: number;
+  /** Start or stop scaling a series by hand; unset where the plot can't */
+  onAdjustSeries?: (index: number) => void;
 }>;
 
 const emptyPaths: string[] = [];
@@ -48,6 +52,8 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
     showValues,
     hoveredValuesBySeriesIndex,
     supportsStreamModifiers,
+    adjustingIndex,
+    onAdjustSeries,
   } = props;
   // The row whose path is edited inline, or "new" for the add row
   const [editing, setEditing] = useState<number | "new">();
@@ -227,6 +233,13 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
             }}
             onEndEdit={endEdit}
             supportsStreamModifiers={supportsStreamModifiers}
+            isAdjusting={adjustingIndex === index}
+            onAdjust={
+              onAdjustSeries &&
+              (() => {
+                onAdjustSeries(index);
+              })
+            }
             hasMismatchedDataLength={pathsWithMismatchedDataLengths.includes(path.value)}
             index={index}
             key={index}

@@ -1782,6 +1782,58 @@ describe("PlotCoordinator", () => {
       expect(series).toMatchObject([{ lineDash: [5, 5] }, { lineDash: [] }]);
     });
 
+    it("scales a series over time, but not its spectrum", () => {
+      (parseMessagePath as Mock).mockReturnValue({ topicName: "/a" });
+      (fillInGlobalVariablesInPath as Mock).mockImplementation((parsed) => parsed);
+      (stringifyMessagePath as Mock).mockImplementation((parsed) => parsed.topicName ?? "");
+      const path = PlotBuilder.path({ value: "/a.b", yScale: 3, yOffset: undefined });
+      const transformIn = (plotMode: "time" | "fft") => {
+        const config = PlotBuilder.config({ xAxisVal: "timestamp", plotMode, paths: [path] });
+        plotCoordinator.handleConfig(config, "light", {});
+        return (datasetsBuilder.setSeries as Mock).mock.lastCall?.[0][0].transform;
+      };
+      expect(transformIn("time")).toEqual({ scale: 3, offset: 0 });
+      expect(transformIn("fft")).toBeUndefined();
+    });
+
+    it("holds fitted y axes while a series is scaled, and not zoomed ones", async () => {
+      plotCoordinator["latestYScale"] = { min: -1, max: 9, top: 0, bottom: 100 };
+      plotCoordinator["configBounds"] = { x: {}, y: { min: 0 } };
+      const update = vi.spyOn(renderer, "update");
+      plotCoordinator.holdYAxes();
+      await vi.waitFor(() => {
+        expect(update.mock.lastCall?.[0].yBounds).toEqual({ min: -1, max: 9 });
+      });
+      const updateDatasets = vi.spyOn(renderer, "updateDatasets");
+      plotCoordinator.releaseYAxes();
+      await vi.waitFor(() => {
+        expect(update.mock.lastCall?.[0].yBounds).toEqual({ min: 0 });
+        // It returns the fitted scales, which the markers over the chart need
+        expect(updateDatasets).toHaveBeenCalled();
+      });
+      const calls = update.mock.calls.length;
+      plotCoordinator["yInteracted"] = true;
+      plotCoordinator.holdYAxes();
+      await Promise.resolve();
+      expect(update.mock.calls).toHaveLength(calls);
+    });
+
+    it("breaks lines at dropouts unless turned off", () => {
+      (parseMessagePath as Mock).mockReturnValue({ topicName: "/a" });
+      (fillInGlobalVariablesInPath as Mock).mockImplementation((parsed) => parsed);
+      (stringifyMessagePath as Mock).mockImplementation((parsed) => parsed.topicName ?? "");
+      const path = PlotBuilder.path({ value: "/a.b", breakAtDropouts: undefined });
+
+      plotCoordinator.handleConfig(
+        PlotBuilder.config({ paths: [path, { ...path, breakAtDropouts: false }] }),
+        "light",
+        {},
+      );
+
+      const series = (datasetsBuilder.setSeries as Mock).mock.calls[0]?.[0];
+      expect(series).toMatchObject([{ breakAtDropouts: true }, { breakAtDropouts: false }]);
+    });
+
     it("should dispatch render and queue downsample", async () => {
       const queueDispatchRender = vi.spyOn(plotCoordinator as any, "queueDispatchRender");
       const queueDispatchDownsample = vi.spyOn(plotCoordinator as any, "queueDispatchDownsample");

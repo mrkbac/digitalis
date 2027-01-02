@@ -8,17 +8,20 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import type { Mock } from "vitest";
 
+import { MessageEvent } from "@digitalis/suite";
 import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
 import {
   BuiltinPanelExtensionContext,
   PanelExtensionAdapter,
 } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import Indicator from "@digitalis/suite-base/panels/Indicator";
+import { Indicator as IndicatorPanel } from "@digitalis/suite-base/panels/Indicator/Indicator";
 import {
   DEFAULT_CONFIG,
   DEFAULT_FALLBACK_COLOR,
 } from "@digitalis/suite-base/panels/Indicator/constants";
 import { getMatchingRule } from "@digitalis/suite-base/panels/Indicator/getMatchingRule";
+import type * as GetMatchingRule from "@digitalis/suite-base/panels/Indicator/getMatchingRule";
 import {
   IndicatorConfig,
   IndicatorProps,
@@ -173,4 +176,49 @@ describe("Indicator Component", () => {
       expect(screen.getByText(matchingRule.label)).toBeTruthy();
     },
   );
+
+  it("pauses at the message that crosses the limit", async () => {
+    // GIVEN a panel showing a value below the limit
+    const { getMatchingRule: realMatchingRule } =
+      await vi.importActual<typeof GetMatchingRule>("./getMatchingRule");
+    (getMatchingRule as Mock).mockImplementation(realMatchingRule);
+    const context = {
+      initialState: {
+        path: "/battery.percentage",
+        rules: [{ operator: "<", rawValue: "0.2", label: "Low", alertPause: true }],
+      },
+      saveState: vi.fn(),
+      setDefaultPanelTitle: vi.fn(),
+      subscribe: vi.fn(),
+      unsubscribeAll: vi.fn(),
+      unstable_pausePlayback: vi.fn(() => true),
+      unstable_setMessagePathDropConfig: vi.fn(),
+      updatePanelSettingsEditor: vi.fn(),
+      watch: vi.fn(),
+    } as unknown as BuiltinPanelExtensionContext;
+    render(<IndicatorPanel context={context} />);
+    const show = (currentFrame: MessageEvent[], colorScheme: "dark" | "light" = "dark") => {
+      act(() => {
+        context.onRender?.({ currentFrame, colorScheme }, () => {});
+      });
+    };
+    const frame = (...values: [sec: number, percentage: number][]): MessageEvent[] =>
+      values.map(([sec, percentage]) => ({
+        topic: "/battery",
+        schemaName: "Battery",
+        receiveTime: { sec, nsec: 0 },
+        message: { percentage },
+        sizeInBytes: 0,
+      }));
+    show(frame([1, 0.5]));
+    expect(context.unstable_pausePlayback).not.toHaveBeenCalled();
+
+    // WHEN the value is low for one message between two renders, which are then drawn again
+    const peak = frame([2, 0.4], [3, 0.1], [4, 0.6]);
+    show(peak);
+    show(peak, "light");
+
+    // THEN
+    expect(context.unstable_pausePlayback).toHaveBeenCalledExactlyOnceWith({ sec: 3, nsec: 0 });
+  });
 });

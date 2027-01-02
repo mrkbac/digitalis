@@ -13,16 +13,18 @@ import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 
 import classes from "./DeltaMarkerBars.module.css";
 import type { DeltaMarkerBarsProps, Scale, YScale } from "./types";
+import { drawnY } from "./utils/seriesTransform";
 
 function getPrimarySeries(
   marker: DeltaMarker | undefined,
   colorsByDatasetIndex: Record<string, string>,
-): { value: number; color: string } | undefined {
+): { configIndex: number; value: number; color: string } | undefined {
   const primary = marker?.seriesValues[0];
   if (!primary || typeof primary.value !== "number") {
     return undefined;
   }
   return {
+    configIndex: primary.configIndex,
     value: primary.value,
     color: colorsByDatasetIndex[primary.configIndex] ?? DEFAULT_MARKER_COLOR,
   };
@@ -108,6 +110,7 @@ export const DeltaMarkerBars = React.memo(function DeltaMarkerBars({
   markerA,
   markerB,
   colorsByDatasetIndex,
+  transformsByConfigIndex,
   deltaRowLabel,
   xColumnLabel,
   yColumnLabel,
@@ -139,7 +142,9 @@ export const DeltaMarkerBars = React.memo(function DeltaMarkerBars({
     (refs: MarkerRefs, marker: DeltaMarker | undefined, label: string) => {
       const pixelX = getPixelForXValue(latestXScale.current, marker?.xValue);
       const primary = getPrimarySeries(marker, colorsByDatasetIndex);
-      const pixelY = primary && getPixelForYValue(latestYScale.current, primary.value);
+      const transform = primary && transformsByConfigIndex?.[primary.configIndex];
+      const pixelY =
+        primary && getPixelForYValue(latestYScale.current, drawnY(transform, primary.value));
       const color = primary?.color ?? DEFAULT_MARKER_COLOR;
 
       setVerticalBarPosition(refs.verticalBar.current, pixelX, color);
@@ -147,7 +152,7 @@ export const DeltaMarkerBars = React.memo(function DeltaMarkerBars({
       setPointPosition(refs.point.current, pixelX, pixelY, color);
       setLabelPosition(refs.label.current, pixelX, pixelY, label);
     },
-    [colorsByDatasetIndex],
+    [colorsByDatasetIndex, transformsByConfigIndex],
   );
 
   const updateBars = useCallback(() => {
