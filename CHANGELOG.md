@@ -2,8 +2,20 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2027-01-02
+
+- **Pause this panel** keeps one panel at its moment while the others play on, to compare then and now. It shows **Paused at** with the time and a dashed frame; click it to catch up. [#1214](https://github.com/mrkbac/digitalis/pull/1214)
+- Indicator rules can keep a clip of the seconds before and after an alert while connected to a robot (**Keep clip**, saved in **Live recordings**), and on a phone, rules that alert keep running behind another panel. [#1212](https://github.com/mrkbac/digitalis/pull/1212) [#1221](https://github.com/mrkbac/digitalis/pull/1221)
+- Click an image or single-topic panel, and the seek bar turns thin where that topic has no messages, so dropouts are visible at once (MCAP and bag recordings). [#1210](https://github.com/mrkbac/digitalis/pull/1210)
+- 3D: radar point clouds can show each point's speed as arrows (**Speed arrows**), orange moving away and blue coming closer. [#1209](https://github.com/mrkbac/digitalis/pull/1209)
+
 ## 2027-01-01
 
+- Press Ctrl+G (Cmd+G) to go to a time, such as `1:30` or `+5s`, or to where a condition becomes true, such as `/battery.percentage < 20`. The search reads the whole recording, also what isn't loaded yet. [#1211](https://github.com/mrkbac/digitalis/pull/1211)
+- Message paths read Foxglove's FoxQL expressions with the same results: functions as `.abs()` or `abs(/a.x)`, lists, text functions, `diff`, `cumsum` and more, and list functions such as `.max()` without brackets. The older spellings keep working, but `{not error==1}` no longer keeps elements without `error`. [#1202](https://github.com/mrkbac/digitalis/pull/1202) [#1206](https://github.com/mrkbac/digitalis/pull/1206) [#1205](https://github.com/mrkbac/digitalis/pull/1205)
+- Plot breaks the line where a topic stopped sending instead of drawing across the gap (**Break at dropouts**, on by default), and one series can be scaled and shifted by hand with **Scale and shift** in the legend. [#1207](https://github.com/mrkbac/digitalis/pull/1207) [#1213](https://github.com/mrkbac/digitalis/pull/1213)
+- **Pause playback** on an Indicator rule stops at the message that made it match, and alerts no longer miss short peaks between screen updates. [#1208](https://github.com/mrkbac/digitalis/pull/1208)
+- Big point clouds in 3D stay dense while the camera moves instead of getting lighter. [#1190](https://github.com/mrkbac/digitalis/pull/1190)
 - `.@in("map")` works in every message path, not only in 3D filters: a position or pose is converted to another frame at its message's time, for example `/odom.pose.pose.@in("map").position.x` in Plot, Gauge, Table or Raw Messages. [#1201](https://github.com/mrkbac/digitalis/pull/1201)
 
 ## 2026-12-31
