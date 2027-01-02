@@ -98,6 +98,7 @@ describe("modifier autocomplete", () => {
         {
           definitions: [
             { name: "speed", type: "float64" },
+            { name: "speeds", type: "float64", isArray: true },
             { name: "orientation", type: "quaternion" },
             { name: "position", type: "point" },
           ],
@@ -168,6 +169,14 @@ describe("modifier autocomplete", () => {
       autocompleteItems: expect.arrayContaining(["abs()"]),
       autocompleteRange: { start: 17, end: 19 },
     });
+  });
+
+  it("suggests functions of all values of a slice", () => {
+    const suggested = nameAutocomplete("/t.speeds[:].m")?.autocompleteItems;
+    expect(suggested).toEqual(expect.arrayContaining(["max(0)", "max()", "mean()", "length()"]));
+    expect(suggested).not.toContain("diff()");
+    expect(nameAutocomplete("/t.speeds[0].m")?.autocompleteItems).not.toContain("mean()");
+    expect(nameAutocomplete("/t.speeds[:].max().m")?.autocompleteItems).not.toContain("mean()");
   });
 
   it("suggests fields of a modifier result", () => {
@@ -422,7 +431,7 @@ describe("MessagePathInput Component", () => {
       ['/robot/io/status.status[:]{source.id.«nope»=="a"}.name', {}],
       ['/robot/io/status.status[:]{source.id=="a" and source.«nope»=="b"}.name', {}],
       ['1 + /robot/io/status.status[:]{source.«nope»=="a"}.name', { supportsMathModifiers: true }],
-      ["/robot/io/status.status[:]«{name}».name", {}],
+      ["/robot/io/status.status[:]«{}».name", {}],
       ["/robot/io/status.«status»", {}],
       ["«/robot/io/status»", { validTypes: ["string"] }],
       ["/robot/io/status«.»", {}],
@@ -446,7 +455,7 @@ describe("MessagePathInput Component", () => {
       ["«/robot/io/status.status[0].name == 'a'»", {}],
       ["/missing.x«.@nope»", { supportsMathModifiers: true }],
       ["/missing.x«.@nope» + 1", { supportsMathModifiers: true }],
-      ["/missing.x«{key}».y", {}],
+      ["/missing.x«{key - 1}».y", {}],
       ["((/missing.x + 1).@sum + 1)«.@max»", { supportsMathModifiers: true }],
     ] as [string, Partial<MessagePathInputBaseProps>][])("marks %s", (expected, props) => {
       const [before, problem, after] = expected.split(/[«»]/);
@@ -472,8 +481,8 @@ describe("MessagePathInput Component", () => {
       ["/noschema.x.@ab", "error", ".@ab is unknown"],
       ["/noschema.x.@abs", undefined, undefined],
       ["/noschema.x", undefined, undefined],
-      ["/missing.x{key}.@abs", "error", "The filter {key} is not finished"],
-      ["/missing.x{key}.y + 1", "error", "The filter {key} is not finished"],
+      ["/missing.x{key - 1}.@abs", "error", "The filter {key - 1} is not finished"],
+      ["/missing.x{key - 1}.y + 1", "error", "The filter {key - 1} is not finished"],
       ["/noschema.x{}.y", "error", "The filter {} is not finished"],
     ])("checks what it can in %s without a schema", (path, state, reason) => {
       mockTopics = [topic, { name: "/noschema", schemaName: undefined }];
@@ -711,7 +720,7 @@ describe("MessagePathInput Component", () => {
         "/state: a filter can only read the fields of what it filters",
       ],
       ["/odom.items[:]{size - 1}.size", "The filter {size - 1} is not finished"],
-      ["/odom.items[:]{(size - 1).@max>1}.size", ".@max is unknown or does not fit a number"],
+      ["/odom.items[:]{(size - 1).@length>1}.size", ".@length is unknown or does not fit a number"],
     ])("explains what is wrong with the arithmetic in %s", (path, expected) => {
       expect(openList(path).title).toBe(expected);
     });

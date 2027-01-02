@@ -15,6 +15,7 @@ import {
   FilterIcon,
   ScatterIcon,
   SearchIcon,
+  SkipNextIcon,
   StepLineIcon,
 } from "@digitalis/theme/src/icons";
 
@@ -37,6 +38,7 @@ export const RAW_MESSAGES_BUTTONS = {
   copyMessage: { id: "rawMessagesCopyMessage", icon: CopyIcon, placement: "inline" },
   dragValue: { id: "rawMessagesDragValue", icon: DragIcon, placement: "inline" },
   copyValue: { id: "rawMessagesCopyValue", icon: CopyIcon, placement: "inline" },
+  goTo: { id: "rawMessagesGoTo", icon: SkipNextIcon, placement: "inline" },
   filter: { id: "rawMessagesFilter", icon: FilterIcon, placement: "inline" },
   plotLine: { id: "rawMessagesPlotLine", icon: ChartIcon, placement: "inline" },
   plotScatter: { id: "rawMessagesPlotScatter", icon: ScatterIcon, placement: "inline" },

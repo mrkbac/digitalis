@@ -60,8 +60,7 @@ export type MessagePathFilter = {
   /** Where it was read, with its braces; missing on filters combined by `logic` */
   loc?: SourceRange;
   /**
-   * Missing for a bare field like `{enabled}`: incomplete on its own (matches nothing), a truth
-   * test inside `not`, `and` or `or`.
+   * Missing for a bare field like `{enabled}`, which is a truth test.
    */
   operator?: OperatorType;
   /** `value` is a bare enum constant name like `MOVING`, to be resolved against the schema */
@@ -144,6 +143,11 @@ export type MessagePathModifier = {
    * `(/a.b[:] * 2).max()` takes each value, as in FoxQL, and `(/a.b[:] * 2).@max` all of them.
    */
   isCall?: true;
+  /**
+   * After a slice, whether it takes each value, like `.length()` of texts, or all of them, like that
+   * of messages. Set when the schema is known; else the values tell.
+   */
+  takesEach?: boolean;
   name: string;
   args: readonly MessagePathModifierArg[];
   /** Original spelling without the `.` or `.@` before it, e.g. `mul(2)` */

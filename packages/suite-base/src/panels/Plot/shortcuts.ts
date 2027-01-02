@@ -4,8 +4,8 @@ import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /**
  * Keys are bound by the panel (global, acting on the hovered plot) from this list. Mouse gestures
- * are display only: handled by usePlotInteractionHandlers, usePanning, BoxZoomOverlay and
- * PlotLegendRow.
+ * are display only: handled by usePlotInteractionHandlers, usePanning, BoxZoomOverlay,
+ * SeriesAdjustOverlay and PlotLegendRow.
  */
 export const PLOT_SHORTCUTS = [
   {
@@ -67,6 +67,13 @@ export const PLOT_SHORTCUTS = [
     titleKey: "plotContextMenu",
     keys: [],
     mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
+  },
+  { id: "plot.shiftSeries", titleKey: "plotShiftSeries", keys: [], mouse: [{ action: "drag" }] },
+  {
+    id: "plot.scaleSeries",
+    titleKey: "plotScaleSeries",
+    keys: [],
+    mouse: [{ action: "scroll" }, { action: "pinch" }],
   },
   { id: "plot.editSeries", titleKey: "plotEditSeries", keys: [], mouse: [{ action: "click" }] },
   { id: "plot.dragSeries", titleKey: "plotDragSeries", keys: [], mouse: [{ action: "drag" }] },

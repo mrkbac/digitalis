@@ -385,6 +385,22 @@ describe("FoxgloveWebSocketPlayer live history", () => {
     expect(values(from)).toEqual([11]);
   });
 
+  it("pauses at the message panels were just shown, not at newer ones", async () => {
+    const from = states.length;
+    ws.receive(timeMessage(13)); // received while panels react to the message at 12
+    ws.receive(dataMessage(0, { v: 13 }));
+    player.pausePlayback();
+    player.seekPlayback({ sec: 12, nsec: 0 });
+    await flush();
+    expect(last().currentTime).toEqual({ sec: 12, nsec: 0 });
+    expect(values(from).at(-1)).toBe(12);
+    // the end as shown while paused means the newest data
+    await tick(14, 14);
+    player.seekPlayback(last().endTime);
+    await flush();
+    expect(last().currentTime).toEqual({ sec: 14, nsec: 0 });
+  });
+
   it("reports session and history stats", () => {
     expect(last().liveStats).toEqual(
       expect.objectContaining({ historyMessages: 3, connectedAtMs: expect.any(Number) }),

@@ -49,6 +49,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   plotToggleSeries: "Hides or shows a series.",
   plotAddSeries:
     "Type a field to plot, with suggestions. A message (e.g. a vector) adds one series per numeric field. You can also drop fields or topics onto the plot.",
+  plotAdjustSeries:
+    "Scales and shifts one line, so small and large values fit in one plot. Its values stay as they are.",
   plotSeriesSettings:
     "Opens the series in the settings sidebar: label, color, line style, timestamp.",
   plotDeleteSeries: "Removes the series from the plot.",
@@ -67,6 +69,8 @@ export const panelButtonHelp: Record<keyof typeof panelButtons, string> = {
   rawMessagesCopyMessage: "Copies the whole message as JSON.",
   rawMessagesDragValue: "Grip shown next to a hovered field: carries its path to another panel.",
   rawMessagesCopyValue: "Copies the value as JSON.",
+  rawMessagesGoTo:
+    "Opens **Go to** with this field: finds the next or previous message with a value, e.g. `> 80`.",
   rawMessagesFilter: "Rewrites the path to keep only array items with this value.",
   rawMessagesPlotLine: "Adds the value to the Plot panel next to this one.",
   rawMessagesPlotScatter:

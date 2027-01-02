@@ -5,6 +5,7 @@ import {
   AlertSnapshot,
   describeNotificationPermission,
   getAlertRule,
+  getAlerts,
   getNotificationPermission,
   hasAlert,
   requestNotificationPermission,
@@ -52,6 +53,44 @@ describe("getAlertRule", () => {
   it("does not alert when the rules or the path were edited", () => {
     expect(getAlertRule(snap(2), snap(0, { rules: [...rules] }))).toBeUndefined();
     expect(getAlertRule(snap(2), snap(0, { path: "/b.data" }))).toBeUndefined();
+  });
+});
+
+describe("getAlerts", () => {
+  const pausing: IndicatorRule = {
+    operator: ">",
+    rawValue: "80",
+    color: "red",
+    label: "Hot",
+    alertPause: true,
+  };
+  const next = { rules: [pausing], path: "/a.data", seekCount: 0 };
+  const at = (...values: (number | undefined)[]) =>
+    values.map((value, sec) => ({ value, receiveTime: { sec, nsec: 0 } }));
+
+  it("finds a peak between two renders, at its first message", () => {
+    const before = getAlerts(undefined, next, at(10)).snapshot;
+    const { alerts, snapshot } = getAlerts(before, next, at(10, 90, 95, 20, 91, 10));
+    expect([...alerts]).toEqual([[pausing, { sec: 1, nsec: 0 }]]);
+    expect(snapshot?.ruleIndex).toBe(-1);
+  });
+
+  it("continues from the last render", () => {
+    const first = getAlerts(undefined, next, at(10));
+    expect(first.alerts.size).toBe(0);
+    const second = getAlerts(first.snapshot, next, at(90));
+    expect([...second.alerts.keys()]).toEqual([pausing]);
+    // paused there: playing on doesn't alert again while the rule keeps matching
+    expect(getAlerts(second.snapshot, next, at(92)).alerts.size).toBe(0);
+  });
+
+  it("doesn't alert for the first values after a seek or without data", () => {
+    const { snapshot } = getAlerts(undefined, next, at(10));
+    expect(getAlerts(snapshot, { ...next, seekCount: 1 }, at(90)).alerts.size).toBe(0);
+    // going live again brings all messages received meanwhile
+    expect(getAlerts(snapshot, { ...next, seekCount: 1 }, at(20, 95, 20)).alerts.size).toBe(0);
+    const empty = getAlerts(undefined, next, at(undefined)).snapshot;
+    expect(getAlerts(empty, next, at(90)).alerts.size).toBe(0);
   });
 });
 

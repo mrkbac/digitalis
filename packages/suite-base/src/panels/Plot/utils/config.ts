@@ -38,8 +38,13 @@ export type PlotPath = BasePlotPath & {
   lineDash?: readonly number[];
   /** "step" holds each value until the next sample (sample-and-hold). */
   lineInterpolation?: PlotInterpolation;
+  /** Time plots: break the line where the topic stopped sending for long; on if unset */
+  breakAtDropouts?: boolean;
   /** `id` of the secondary y-axis the series is drawn against; unset or unknown is the primary. */
   yAxisId?: string;
+  /** The series is drawn at `value * yScale + yOffset`, see `seriesTransform`; 1 and 0 if unset */
+  yScale?: number;
+  yOffset?: number;
   /** Per-series x-value path for "Path (accumulated)" plots; falls back to the panel x-axis path. */
   xValuePath?: string;
   /** Trailing rolling window in samples for timestamp plots. 0 or unset disables it. */

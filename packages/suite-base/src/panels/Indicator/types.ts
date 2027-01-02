@@ -23,6 +23,8 @@ export type IndicatorRule = {
   alertSound?: IndicatorAlertSound;
   /** Show a browser notification when this rule becomes the matching rule. */
   alertNotify?: boolean;
+  /** Pause playback at the message that made this rule the matching rule. */
+  alertPause?: boolean;
 };
 
 export type RawValueIndicator = undefined | boolean | bigint | number | string;
@@ -34,7 +36,7 @@ export type IndicatorConfig = {
   path: string;
   rules: IndicatorRule[];
   style: IndicatorStyle;
-  /** Silences all rule alerts of this panel. */
+  /** Silences the sounds and notifications of this panel; `alertPause` still pauses. */
   alertsMuted?: boolean;
 };
 
