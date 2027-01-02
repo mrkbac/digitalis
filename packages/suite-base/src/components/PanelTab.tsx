@@ -6,7 +6,12 @@ import { getPanelData } from "dockview-react";
 import { DragEvent, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isPanelDrag } from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
+import {
+  getPanelDragData,
+  isPanelDrag,
+} from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { getPanelIdForType } from "@digitalis/suite-base/util/layout";
 
 import classes from "./PanelTab.module.css";
 
@@ -60,6 +65,18 @@ export function useDragHoverActivation(
  */
 export function isPanelBeingDragged(dataTransfer: DataTransfer | null | undefined): boolean {
   return isPanelDrag(dataTransfer) || getPanelData()?.panelId != undefined;
+}
+
+/** The panel dropped by a drag: a new one from the catalog, or an existing one moved in the layout. */
+export function getDroppedPanel(
+  dataTransfer: DataTransfer | null | undefined,
+): { id: string; config?: PanelConfig } | undefined {
+  const selection = getPanelDragData(dataTransfer);
+  if (selection) {
+    return { id: getPanelIdForType(selection.type), config: selection.config };
+  }
+  const id = getPanelData()?.panelId;
+  return id != undefined ? { id } : undefined;
 }
 
 /** The panel being moved from another dockview (e.g. from the root layout into a tab), if any. */

@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo } from "react";
 
-import { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
 import { panelIdsByTopic, usePanelTopicsStore } from "@digitalis/suite-base/components/panelTopics";
 import {
   LayoutState,
@@ -10,6 +9,7 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import { panelTitle } from "@digitalis/suite-base/util/panelTitle";
 
 /** The titles of the panels that read each topic, such as "3D, Plot". */
 export function usePanelNamesByTopic(): ReadonlyMap<string, string> {

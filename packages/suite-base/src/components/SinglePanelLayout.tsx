@@ -8,10 +8,7 @@ import { useTranslation } from "react-i18next";
 import { AddPanelMenu } from "@digitalis/suite-base/components/AppBar/AddPanelMenu";
 import { Drawer } from "@digitalis/suite-base/components/BackClosable";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
-import PanelLayout, {
-  PanelHostProvider,
-  panelTitle,
-} from "@digitalis/suite-base/components/PanelLayout";
+import PanelLayout, { PanelHostProvider } from "@digitalis/suite-base/components/PanelLayout";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
 import { useDragToReorder } from "@digitalis/suite-base/components/useDragToReorder";
@@ -30,6 +27,7 @@ import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/use
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { panelTitle } from "@digitalis/suite-base/util/panelTitle";
 import { getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
 import { AddIcon, AppsIcon } from "@digitalis/theme/src/icons";
 

@@ -9,6 +9,7 @@ import type { Mock } from "vitest";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
 import { contributedCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
+import { loadPanelArea } from "@digitalis/suite-base/components/LazyPanelArea";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
@@ -297,6 +298,7 @@ describe("Workspace - alerts badge in leftSidebarItems", () => {
     (useMessagePipeline as Mock).mockImplementation((selector: (ctx: typeof pipeline) => unknown) =>
       selector(pipeline),
     );
+    await loadPanelArea();
     const { rerender } = render(<Workspace />);
     // Lets the lazy children finish loading inside act.
     await act(async () => {});

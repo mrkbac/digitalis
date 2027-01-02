@@ -14,7 +14,6 @@ import {
   type MessagePipelineContext,
   useMessagePipelineSubscribe,
 } from "@digitalis/suite-base/components/MessagePipeline";
-import { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
 import {
   type LayoutState,
   useCurrentLayoutSelector,
@@ -27,6 +26,7 @@ import {
 import { IconButton, Paper, Popper, Tooltip, Typography } from "@digitalis/suite-base/ui";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { type PanelDrawStats, watchDrawStats } from "@digitalis/suite-base/util/panelDrawStats";
+import { panelTitle } from "@digitalis/suite-base/util/panelTitle";
 import { useTheme } from "@digitalis/theme";
 import { CloseIcon, PinIcon } from "@digitalis/theme/src/icons";
 
