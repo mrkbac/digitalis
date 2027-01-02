@@ -17,8 +17,8 @@ const PR_MARGIN_BYTES = 50_000;
 export const PR_STARTUP_JS_BUDGET_BYTES = STARTUP_JS_BUDGET_BYTES - PR_MARGIN_BYTES;
 
 /**
- * Whether a PR's startup JS is too big. Once licht itself is over the PR budget, only PRs that add
- * to it are: the others, and the fix, can still merge.
+ * Whether a PR's startup JS is too big. Once licht itself is in the margin, only PRs that add to it
+ * are: the others, and the fix, can still merge.
  */
 export function isOverPrStartupBudget(bytes: { base: number; head: number }): boolean {
   return bytes.head > PR_STARTUP_JS_BUDGET_BYTES && bytes.head > bytes.base;
