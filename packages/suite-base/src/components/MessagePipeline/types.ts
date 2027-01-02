@@ -11,6 +11,10 @@ import type { IWritable } from "@digitalis/mcap-core";
 import { Immutable, MessageEvent, Metadata, ParameterValue } from "@digitalis/suite";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import type {
+  CoverageSpan,
+  TopicCoverageArgs,
+} from "@digitalis/suite-base/players/IterablePlayer/shared/topicCoverage";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -60,6 +64,8 @@ export type MessagePipelineContext = Immutable<{
     topics: readonly string[],
     options?: InspectionIteratorOptions,
   ) => AsyncIterableIterator<Readonly<IteratorResult>> | undefined;
+  /** When a recorded topic has messages; see Player.getTopicCoverage */
+  getTopicCoverage?: (args: TopicCoverageArgs) => Promise<CoverageSpan[] | undefined>;
   /**
    * The newest message up to the current time on each topic `subscriberId` subscribes to, as far as
    * the player sent one. A paused player's frame only has the topics of that moment.

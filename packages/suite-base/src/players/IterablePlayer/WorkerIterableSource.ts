@@ -27,6 +27,7 @@ import type {
 import type { WorkerIterableSourceWorker } from "./WorkerIterableSourceWorker";
 import { abortSignalTransferHandler } from "./abortSignalTransferHandler";
 import { unpackBatch } from "./packedBatch";
+import type { CoverageSpan, TopicCoverageArgs } from "./shared/topicCoverage";
 
 const log = Log.getLogger(__filename);
 
@@ -81,6 +82,12 @@ class WorkerIterableSourceBase<MessageType> implements IIterableSource<MessageTy
 
   public async setCompareOffsets(offsetsSec: readonly number[], request: number): Promise<void> {
     await this.#sourceWorkerRemote?.setCompareOffsets(offsetsSec, request);
+  }
+
+  public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    // Not clonable, see getBackfillMessages
+    const { abort, ...rest } = args;
+    return await this.#sourceWorkerRemote?.getTopicCoverage(rest, abort);
   }
 
   public async *messageIterator(

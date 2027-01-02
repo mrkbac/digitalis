@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Time, compare } from "@foxglove/rostime";
+import { Time, compare, toSec } from "@foxglove/rostime";
+import * as _ from "lodash-es";
 
 import { filterMap } from "@digitalis/den/collection";
 import { defaultIsStaticTransformTopic } from "@digitalis/mcap-support/src/staticTransformTopic";
@@ -14,6 +15,7 @@ import {
   IteratorResult,
   MessageIteratorArgs,
 } from "../IIterableSource";
+import type { CoverageSpan, TopicCoverageArgs } from "./topicCoverage";
 
 /** The topics a file has messages of */
 export function topicsWithMessages(init: Initialization): string[] {
@@ -135,6 +137,15 @@ export class FileTopicsSource implements IIterableSource<Uint8Array> {
       time: (pinnedTo && this.#source.getEnd?.()) ?? args.time,
     });
     return pinnedTo ? messages.map((event) => pinEvent(event, pinnedTo)) : messages;
+  }
+
+  public async getTopicCoverage(args: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    const spans = await this.#source.getTopicCoverage?.(args);
+    if (!spans || spans.length === 0 || !this.#pinnedTo) {
+      return spans;
+    }
+    const time = toSec(this.#pinnedTo);
+    return [{ start: time, end: time, count: _.sumBy(spans, ({ count }) => count) }];
   }
 
   public getStart = (): Time | undefined => this.#pinnedTo ?? this.#source.getStart?.();

@@ -66,8 +66,15 @@ const selectHasStartTime = (ctx: MessagePipelineContext) => selectStartTime(ctx)
 const selectRanges = (ctx: MessagePipelineContext) =>
   ctx.playerState.progress.fullyLoadedFractionRanges;
 
+// Only loads with a topic to step by
+const TopicGaps = lazy(async () => ({
+  default: (await import("./TopicGaps/TopicGaps")).TopicGaps,
+}));
+
 type Props = {
   onSeek: (seekTo: Time) => void;
+  /** The topic whose gaps show, unless there is a pinned state */
+  topic?: string;
 };
 
 type PlayheadSliderProps = {
@@ -76,6 +83,8 @@ type PlayheadSliderProps = {
   onChange: (fraction: number) => void;
   /** Fills the track up to the playhead; it would cover the colors of a pinned state */
   hasPlayedFill: boolean;
+  /** Over the track, under the playhead */
+  children?: React.ReactNode;
 };
 
 /**
@@ -83,7 +92,7 @@ type PlayheadSliderProps = {
  * the playhead and not the whole scrubber with its tooltip and overlays.
  */
 function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
-  const { hasPlayedFill } = props;
+  const { children, hasPlayedFill } = props;
 
   const startTime = useMessagePipeline(selectStartTime);
   const currentTime = useMessagePipeline(selectCurrentTime);
@@ -101,13 +110,14 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
               <div className={classes.played} style={{ transform: `scaleX(${val})` }} />
             </div>
           )}
+          {children}
           <PlayheadRail fraction={val}>
             <div className={classes.marker} />
           </PlayheadRail>
         </>
       );
     },
-    [hasPlayedFill],
+    [children, hasPlayedFill],
   );
 
   const durationSec = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
@@ -140,7 +150,7 @@ function LoadedRanges(): React.JSX.Element {
 }
 
 export default function Scrubber(props: Props): React.JSX.Element {
-  const { onSeek } = props;
+  const { onSeek, topic } = props;
 
   const [hoverComponentId] = useState<string>(() => randomUUID());
   const postBroadcast = usePostBroadcast();
@@ -167,6 +177,16 @@ export default function Scrubber(props: Props): React.JSX.Element {
   const narrow = useNarrowWindow();
   const shownState = isComparing || narrow ? undefined : pinnedState;
   const findStateRef = useRef<FindState>(undefined);
+
+  const gaps = useMemo(
+    () =>
+      topic != undefined && !shownState && !isComparing ? (
+        <Suspense>
+          <TopicGaps topic={topic} findStateRef={findStateRef} />
+        </Suspense>
+      ) : undefined,
+    [isComparing, shownState, topic],
+  );
 
   const trim = useTrimStoreApi();
 
@@ -279,7 +299,9 @@ export default function Scrubber(props: Props): React.JSX.Element {
             onHoverOut={onHoverOut}
             onChange={onChange}
             hasPlayedFill={!shownState}
-          />
+          >
+            {gaps}
+          </PlayheadSlider>
         </Stack>
         <PanelTimeRangeOverlay />
         <CompareTimelineOverlay />

@@ -29,6 +29,11 @@ import {
   TopicWithDecodingInfo,
 } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import {
+  type CoverageSpan,
+  type TopicCoverageArgs,
+  spansOfTimes,
+} from "@digitalis/suite-base/players/IterablePlayer/shared/topicCoverage";
+import {
   MessageEvent,
   PlayerAlert,
   RecordingFileInfo,
@@ -453,6 +458,28 @@ export class McapUnindexedIterableSource implements ISerializedIterableSource {
         },
       ],
     };
+  }
+
+  public async getTopicCoverage({
+    topic,
+    resolution,
+  }: TopicCoverageArgs): Promise<CoverageSpan[] | undefined> {
+    const index = this.#index;
+    if (!index) {
+      return undefined;
+    }
+    const channelInfoById = this.#channelInfoById;
+    if (![...channelInfoById.values()].some(({ channel }) => channel.topic === topic)) {
+      return undefined;
+    }
+    function* times() {
+      for (let i = 0; i < index!.count; i++) {
+        if (channelInfoById.get(index!.channels[i]!)?.channel.topic === topic) {
+          yield Number(index!.logTimes[i]!) / 1e9;
+        }
+      }
+    }
+    return spansOfTimes(times(), resolution);
   }
 
   public async *messageIterator(

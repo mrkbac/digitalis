@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) Foxglove Technologies Inc
 // SPDX-License-Identifier: MIT
 
-export { McapIndexedReader } from "./McapIndexedReader.ts";
+export { McapIndexedReader, messageIndexRange } from "./McapIndexedReader.ts";
 export type { ChunkReadAhead, McapIndexAppend } from "./McapIndexedReader.ts";
 export * from "./ChunkCache.ts";
 export { BlobReadable } from "./BlobReadable.ts";
