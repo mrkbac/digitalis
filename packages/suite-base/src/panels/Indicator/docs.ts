@@ -102,6 +102,10 @@ const docs: PanelDocs = {
           "Short peaks count",
           "Every message is checked, also ones between two screen updates. Playback at 10× speed or more skips some.",
         ],
+        [
+          "On a phone",
+          "Alerts fire only while the Indicator is the panel on screen, not behind another one.",
+        ],
         ["Mute", "Silences sounds and notifications. **Pause playback** and **Keep clip** go on."],
         ["What a clip holds", "All topics that open panels show. Other topics aren't received."],
         ["Alerts while you look back", "They keep a clip as far as the Live history goes back."],
