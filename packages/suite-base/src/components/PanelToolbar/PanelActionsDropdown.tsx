@@ -22,6 +22,7 @@ import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agent
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useContributeCommands } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { usePanelHoldToggle } from "@digitalis/suite-base/components/PanelHold/PanelHold";
 import ChangePanelMenu from "@digitalis/suite-base/components/PanelToolbar/ChangePanelMenu";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
@@ -115,6 +116,8 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
     handleMenuClose();
   }, [panelContext]);
 
+  const holdToggle = usePanelHoldToggle();
+
   const type = panelContext?.type;
   const askAgent = () => {
     // The workspace opens the agent; the id lets it find the panel. The user finishes it.
@@ -163,6 +166,14 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
                 },
               })),
         },
+        ...(holdToggle
+          ? [
+              {
+                ...command("hold", holdToggle.title, holdToggle.toggle),
+                keywords: ["hold", "freeze", "compare"],
+              },
+            ]
+          : []),
         command("ask-agent", t("askAgent"), askAgent),
         ...(canArrange
           ? [
@@ -268,6 +279,20 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
           );
         })}
         {panelItems.length > 0 && <Divider variant="middle" />}
+        {holdToggle && (
+          <MenuItem
+            onClick={(event) => {
+              event.stopPropagation();
+              holdToggle.toggle();
+              handleMenuClose();
+            }}
+            onMouseEnter={handleSubmenuClose}
+            className={classes.menuItem}
+            data-testid="panel-menu-hold"
+          >
+            {holdToggle.title}
+          </MenuItem>
+        )}
         <MenuItem
           className={classes.menuItem}
           selected={changePanelOpen}

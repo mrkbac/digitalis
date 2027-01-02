@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { CompareSidePicker } from "@digitalis/suite-base/components/Compare/CompareSidePicker";
 import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { usePanelHoldToggle } from "@digitalis/suite-base/components/PanelHold/PanelHold";
 import classes from "@digitalis/suite-base/components/PanelToolbar/PanelToolbarControls.module.css";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
@@ -24,7 +25,7 @@ import {
 } from "@digitalis/suite-base/context/PanelStateContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { Badge } from "@digitalis/suite-base/ui";
-import { CloseIcon, LogsIcon, PinIcon, SettingsIcon } from "@digitalis/theme/src/icons";
+import { CloseIcon, LogsIcon, PauseIcon, PinIcon, SettingsIcon } from "@digitalis/theme/src/icons";
 
 import { PanelActionsDropdown } from "./PanelActionsDropdown";
 
@@ -52,6 +53,8 @@ function PanelToolbarControlsComponent(
   const { openPanelSettings } = useWorkspaceActions();
   const { t } = useTranslation("panelToolbar");
   const inBottomBar = useContext(NarrowToolbarSlotContext) != undefined;
+
+  const holdToggle = usePanelHoldToggle();
 
   const hasSettingsSelector = useCallback(
     (store: PanelStateStore) => (panelId ? store.settingsTrees[panelId] != undefined : false),
@@ -89,6 +92,16 @@ function PanelToolbarControlsComponent(
     >
       <CompareSidePicker />
       {additionalIcons}
+      {/* The bottom bar has no room: there it is in the panel's menu */}
+      {holdToggle && !inBottomBar && (
+        <ToolbarIconButton
+          className={classes.hold}
+          title={holdToggle.title}
+          onClick={holdToggle.toggle}
+        >
+          <PauseIcon color={holdToggle.isHeld ? "primary" : undefined} />
+        </ToolbarIconButton>
+      )}
       {(!inBottomBar || (logCount ?? 0) > 0) && (
         <Badge
           color={logSeverity === "error" ? "error" : logSeverity === "warn" ? "warning" : "info"}

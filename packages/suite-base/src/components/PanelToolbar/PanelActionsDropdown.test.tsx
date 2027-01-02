@@ -3,7 +3,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { useCallback } from "react";
@@ -19,6 +19,7 @@ import {
   panelMenuItems,
   usePanelMenuItems,
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
+import { usePanelTopicsStore } from "@digitalis/suite-base/components/panelTopics";
 import { PanelContextType } from "@digitalis/suite-base/components/types";
 import PanelCatalogContext, {
   PanelCatalog as PanelCatalogType,
@@ -266,5 +267,54 @@ describe("panel actions", () => {
     const commands = contributedCommands("Tab!a").map(({ title }) => title.replace("…", ""));
     expect(items).toContain("Download image");
     expect(commands).toEqual(items);
+  });
+});
+
+describe("pausing one panel", () => {
+  const inPanel = (context: Partial<PanelContextType<PanelConfig>>) => (
+    <Providers>
+      <PanelContext.Provider
+        value={
+          {
+            id: "Plot!a",
+            type: "Plot",
+            title: "Plot",
+            config: {},
+            ...context,
+          } as PanelContextType<PanelConfig>
+        }
+      >
+        <PanelActionsDropdown isUnknownPanel={false} />
+      </PanelContext.Provider>
+    </Providers>
+  );
+  const holdCommand = () =>
+    contributedCommands("Plot!a").find(({ id }) => id === "panel.action.hold");
+
+  afterEach(() => {
+    act(() => {
+      usePanelTopicsStore.setState({ readers: new Map() });
+    });
+  });
+
+  it("is offered in the menu and as a command for a panel that reads topics", async () => {
+    const user = userEvent.setup();
+    const toggleHold = vi.fn();
+    usePanelTopicsStore.setState({
+      readers: new Map([["subscriber", { panelId: "Plot!a", topics: ["/odom"] }]]),
+    });
+    const { rerender } = render(inPanel({ toggleHold }));
+
+    await user.click(screen.getByTestId("panel-menu"));
+    await user.click(screen.getByRole("menuitem", { name: "Pause this panel" }));
+    expect(toggleHold).toHaveBeenCalledTimes(1);
+
+    rerender(inPanel({ toggleHold, hold: { time: { sec: 1, nsec: 0 }, isResuming: false } }));
+    expect(holdCommand()?.title).toBe("Resume this panel");
+  });
+
+  it("is not offered for a panel that reads none", () => {
+    render(inPanel({ toggleHold: vi.fn() }));
+    expect(holdCommand()).toBeUndefined();
   });
 });

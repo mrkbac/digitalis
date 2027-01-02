@@ -184,7 +184,11 @@ export function createSideStore(
     const state = base.getState();
     if (state !== lastBase || !lastScoped) {
       lastBase = state;
-      lastScoped = { ...state, public: view.mapPublic(state.public) };
+      lastScoped = {
+        ...state,
+        public: view.mapPublic(state.public),
+        waitingForKeyframe: view.mapSubscribers(state.waitingForKeyframe),
+      };
     }
     return lastScoped;
   };
