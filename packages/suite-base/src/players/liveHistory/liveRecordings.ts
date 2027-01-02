@@ -39,32 +39,52 @@ export function liveMachine(url: string): string {
 /**
  * "live-2026-11-07T10-30-00-123-k3f9@robot.local_8765.mcap": sorts by start time, the random suffix
  * keeps two recordings started in the same millisecond (two tabs, a quick reconnect) apart, and the
- * machine is part of the name so it shows wherever the file ends up.
+ * machine is part of the name so it shows wherever the file ends up. With `clip`, what the clip of
+ * an alert is called: "clip-2026-11-07T10-30-00-123-k3f9-Battery_low@robot.local_8765.mcap".
  */
 export function liveRecordingName(
   now: Date,
   machine?: string,
   suffix = Math.random().toString(36).slice(2, 6),
+  clip?: string,
 ): string {
   const time = now.toISOString().slice(0, 23).replace(/[:.]/g, "-");
   const safeMachine = machine?.replace(/[^A-Za-z0-9.-]/g, "_").slice(0, 64);
-  return `live-${time}-${suffix}${safeMachine ? `@${safeMachine}` : ""}.mcap`;
+  const kind = clip == undefined ? "live" : "clip";
+  const label = clip == undefined ? "" : `-${clipLabel(clip)}`;
+  return `${kind}-${time}-${suffix}${label}${safeMachine ? `@${safeMachine}` : ""}.mcap`;
 }
 
-/** Start time and machine of a recording, from its name; either is missing for other names. */
-export function parseLiveRecordingName(name: string): { start?: Date; machine?: string } {
+/** Letters and digits of any language, short enough for a file name even in several bytes each. */
+function clipLabel(label: string): string {
+  const words = label.match(/[\p{L}\p{M}\p{N}]+/gu) ?? ["Alert"];
+  return Array.from(words.join("_")).slice(0, 30).join("");
+}
+
+const isClip = (name: string): boolean => name.startsWith("clip-");
+
+/**
+ * Start time and machine of a recording, and the label of an alert's clip, from its name; they are
+ * missing for other names.
+ */
+export function parseLiveRecordingName(name: string): {
+  start?: Date;
+  machine?: string;
+  clip?: string;
+} {
   const match =
-    /^live-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d{3}))?(?:-[a-z0-9]+)?(?:@(.+))?\.mcap$/.exec(
+    /^(?:live|clip)-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d{3}))?(?:-[a-z0-9]+(?:-([^@]+))?)?(?:@(.+))?\.mcap$/.exec(
       name,
     );
   if (!match) {
     return {};
   }
-  const [, day, hours, minutes, seconds, millis = "000", machine] = match;
+  const [, day, hours, minutes, seconds, millis = "000", label, machine] = match;
   return {
     start: new Date(`${day}T${hours}:${minutes}:${seconds}.${millis}Z`),
     // the port separator is the only character a host keeps that a file name can't
     machine: machine?.replace(/_(\d+)$/, ":$1"),
+    ...(isClip(name) && { clip: label?.replaceAll("_", " ") }),
   };
 }
 
@@ -172,7 +192,11 @@ async function listDirectory(
 ): Promise<LiveRecording[]> {
   const files: [string, FileSystemFileHandle][] = [];
   for await (const [name, handle] of directory.entries()) {
-    if (handle.kind === "file" && name.startsWith("live-") && name.endsWith(".mcap")) {
+    if (
+      handle.kind === "file" &&
+      (name.startsWith("live-") || isClip(name)) &&
+      name.endsWith(".mcap")
+    ) {
       files.push([name, handle]);
     }
   }
@@ -220,6 +244,10 @@ async function listDirectory(
   return recordings;
 }
 
+/** Oldest first: what follows "live-" or "clip-" starts with the time. */
+const byStart = (a: LiveRecording, b: LiveRecording): number =>
+  a.name.slice(5).localeCompare(b.name.slice(5));
+
 /** All recordings, newest first. The folder is only listed while it is writable. */
 export async function listLiveRecordings(): Promise<LiveRecording[]> {
   const recordings = supportsLiveRecording()
@@ -234,7 +262,7 @@ export async function listLiveRecordings(): Promise<LiveRecording[]> {
       console.warn("Could not list the recording folder", error);
     }
   }
-  return recordings.sort((a, b) => b.name.localeCompare(a.name));
+  return recordings.sort((a, b) => byStart(b, a));
 }
 
 /**
@@ -273,11 +301,93 @@ async function heldCap(
   );
 }
 
+/** Clips of alerts kept in browser storage, and the part of the disk budget they may take. */
+export const MAX_CLIPS = 50;
+const CLIPS_BUDGET_SHARE = 1 / 4;
+
+/** Delete finished ones of `recordings` (oldest first) until `fits` says that what is left does. */
+async function deleteOldest(
+  recordings: readonly LiveRecording[],
+  fits: (left: { count: number; bytes: number }) => boolean,
+): Promise<{ deleted: string[]; gone: string[] }> {
+  const left = {
+    count: recordings.length,
+    bytes: recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0),
+  };
+  const deleted: string[] = [];
+  const gone: string[] = [];
+  for (const rec of recordings) {
+    if (fits(left)) {
+      break;
+    }
+    if (rec.active) {
+      continue;
+    }
+    // Under the recording's lock, so a move to the folder can't be copying it meanwhile.
+    const result = await navigator.locks
+      .request(liveRecordingLockName(rec.name), { ifAvailable: true }, async (lock) => {
+        if (!lock) {
+          return "busy"; // e.g. being moved right now; the next one may go instead
+        }
+        await rec.remove();
+        return "removed";
+      })
+      // Already gone (moved or deleted meanwhile): its bytes are freed, but not by deleting it.
+      .catch((error: unknown) =>
+        error instanceof DOMException && error.name === "NotFoundError" ? "gone" : "failed",
+      );
+    if (result === "busy" && !(await exclusiveLocks()).has(liveRecordingLockName(rec.name))) {
+      // Being finished, or just done with that: the next pass deletes it, not a newer one now
+      break;
+    }
+    if (result === "removed" || result === "gone") {
+      left.count--;
+      left.bytes -= rec.sizeBytes;
+    }
+    if (result === "removed") {
+      deleted.push(rec.name);
+    } else if (result === "gone") {
+      gone.push(rec.name);
+    }
+  }
+  return { deleted, gone };
+}
+
+/**
+ * Delete the oldest clips of alerts beyond their number and their share of `budgetBytes`; both are
+ * `HELD_FOR_FOLDER_BUDGETS` times that while a folder is picked. The newest clip always stays.
+ */
+export async function evictClips(budgetBytes: number): Promise<string[]> {
+  // Under the folder lock, like evictLiveRecordings
+  return await navigator.locks.request(FOLDER_LOCK, async () => {
+    const factor = (await getRecordingFolder()) != undefined ? HELD_FOR_FOLDER_BUDGETS : 1;
+    const all = await listDirectory(await browserDirectory(), "browser");
+    return (await deleteOldestClips(all, budgetBytes, factor)).deleted;
+  });
+}
+
+async function deleteOldestClips(
+  recordings: readonly LiveRecording[],
+  budgetBytes: number,
+  factor: number,
+): Promise<{ deleted: string[]; gone: string[] }> {
+  const clips = recordings.filter((rec) => isClip(rec.name)).sort(byStart);
+  const newestBytes = clips.pop()?.sizeBytes ?? 0;
+  return await deleteOldest(
+    clips,
+    ({ count, bytes }) =>
+      count + 1 <= MAX_CLIPS * factor &&
+      bytes + newestBytes <= budgetBytes * CLIPS_BUDGET_SHARE * factor,
+  );
+}
+
 /**
  * Delete the oldest finished recordings in browser storage until they and `activeBytes` (the file
  * being written) fit `budgetBytes`, or `HELD_FOR_FOLDER_BUDGETS` times that while a folder is
- * picked. Never touches a recording that is being written. If the folder can't be looked up, it
- * throws and deletes nothing: held recordings never fall back to the plain budget.
+ * picked. Never touches a recording that is being written. Clips of alerts count towards the
+ * budget, but have limits of their own (see evictClips), applied first: after the budget was
+ * lowered, they would otherwise push out every recording. If the folder can't be looked
+ * up, it throws and deletes nothing: held recordings never fall back to the plain budget.
  * `held`: a folder was picked, so what was deleted had waited for it.
  */
 export async function evictLiveRecordings(
@@ -291,43 +401,15 @@ export async function evictLiveRecordings(
     // the budget was lowered meanwhile), so it can never push the cap below 0 or eat into the space
     // held for the folder beyond that.
     const reserve = Math.min(activeBytes, budgetBytes);
-    const recordings = (await listDirectory(await browserDirectory(), "browser")).sort((a, b) =>
-      a.name.localeCompare(b.name),
-    );
-    let total = recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0);
+    const listed = await listDirectory(await browserDirectory(), "browser");
+    const clips = await deleteOldestClips(listed, budgetBytes, held ? HELD_FOR_FOLDER_BUDGETS : 1);
+    const freedClips = new Set([...clips.deleted, ...clips.gone]);
+    const all = listed.filter((rec) => !freedClips.has(rec.name));
+    const total = all.reduce((sum, rec) => sum + rec.sizeBytes, 0);
     const cap = held ? await heldCap(budgetBytes, total, reserve) : budgetBytes - reserve;
-    const deleted: string[] = [];
-    for (const rec of recordings) {
-      if (total <= cap) {
-        break;
-      }
-      if (rec.active) {
-        continue;
-      }
-      // Under the recording's lock, so a move to the folder can't be copying it meanwhile.
-      const result = await navigator.locks
-        .request(liveRecordingLockName(rec.name), { ifAvailable: true }, async (lock) => {
-          if (!lock) {
-            return "busy"; // e.g. being moved right now; the next one may go instead
-          }
-          await rec.remove();
-          return "removed";
-        })
-        // Already gone (moved or deleted meanwhile): its bytes are freed, but not by deleting it.
-        .catch((error: unknown) =>
-          error instanceof DOMException && error.name === "NotFoundError" ? "gone" : "failed",
-        );
-      if (result === "busy" && !(await exclusiveLocks()).has(liveRecordingLockName(rec.name))) {
-        // Being finished, or just done with that: the next pass deletes it, not a newer one now
-        break;
-      }
-      if (result === "removed" || result === "gone") {
-        total -= rec.sizeBytes;
-      }
-      if (result === "removed") {
-        deleted.push(rec.name);
-      }
-    }
+    const recordings = all.filter((rec) => !isClip(rec.name)).sort(byStart);
+    const clipBytes = total - recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0);
+    const { deleted } = await deleteOldest(recordings, ({ bytes }) => bytes + clipBytes <= cap);
     return { deleted, held };
   });
 }

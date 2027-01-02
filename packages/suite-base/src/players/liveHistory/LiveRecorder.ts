@@ -6,10 +6,11 @@ import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 import Log from "@digitalis/log";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
-import { liveHistorySettings } from "./liveHistorySettings";
+import { LIVE_RECORDING_DEFAULT_MIB, liveHistorySettings } from "./liveHistorySettings";
 import type { LiveRecorderWorker, RecorderChannel, RecorderMessage } from "./liveRecorder.worker";
 import type { ReadCursor } from "./liveRecordingFiles";
 import {
+  evictClips,
   evictLiveRecordings,
   liveMachine,
   liveRecordingName,
@@ -78,6 +79,7 @@ export class LiveRecorder {
   /** Oldest recorded receive time that can be read back, as last reported by the worker. */
   #startNs?: bigint;
   #profile: string;
+  #clip?: string;
   #onError: (error: unknown) => void;
   #onBehind: () => void;
   #onHeldDeleted: (count: number) => void;
@@ -85,12 +87,18 @@ export class LiveRecorder {
   public constructor({
     profile,
     source,
+    clip,
     onError,
     onBehind = () => {},
     onHeldDeleted = () => {},
   }: {
     profile: string | undefined;
     source: { url: string; serverName?: string };
+    /**
+     * Label of an alert: records the clip of it, a single file with the limits of clips (see
+     * evictClips), also while recording is off.
+     */
+    clip?: string;
     onError: (error: unknown) => void;
     onBehind?: () => void;
     /** Recordings waiting for the picked folder were deleted to fit browser storage. */
@@ -98,19 +106,24 @@ export class LiveRecorder {
   }) {
     this.#profile = profile ?? "";
     this.#source = source;
+    this.#clip = clip;
     this.#onError = onError;
     this.#onBehind = onBehind;
     this.#onHeldDeleted = onHeldDeleted;
   }
 
   #newName(): string {
-    return liveRecordingName(new Date(), liveMachine(this.#source.url));
+    return liveRecordingName(new Date(), liveMachine(this.#source.url), undefined, this.#clip);
   }
 
   #sourceMetadata(): Record<string, string> {
     const { serverName } = this.#source;
     const url = liveSourceUrl(this.#source.url);
-    return serverName ? { url, serverName } : { url };
+    return {
+      url,
+      ...(serverName && { serverName }),
+      ...(this.#clip != undefined && { alert: this.#clip }),
+    };
   }
 
   /** `channel` must be the same object for every message of a channel. */
@@ -325,7 +338,7 @@ export class LiveRecorder {
       if (file === this.#file) {
         this.#activeBytes = size;
         const budget = budgetBytes();
-        if (!this.#stopped && budget > 0 && size > budget / 2) {
+        if (!this.#stopped && this.#clip == undefined && budget > 0 && size > budget / 2) {
           this.#rotate();
         }
       }
@@ -353,6 +366,10 @@ export class LiveRecorder {
   /** Evict older recordings so they and the file being written fit the budget. */
   async #enforceBudget(): Promise<void> {
     const budget = budgetBytes();
+    if (this.#clip != undefined) {
+      await evictClips(budget > 0 ? budget : LIVE_RECORDING_DEFAULT_MIB * MIB).catch(() => []);
+      return;
+    }
     // Off (0) means don't record, not "delete every recording".
     if (budget <= 0) {
       return;

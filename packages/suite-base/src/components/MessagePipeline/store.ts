@@ -170,6 +170,7 @@ export function createMessagePipelineStore({
           seekPlayback: undefined,
           setCompareOffsets: undefined,
           exportLiveHistory: undefined,
+          keepLiveClip: undefined,
         },
       }));
     },
@@ -297,6 +298,7 @@ export function createMessagePipelineStore({
       seekPlayback: undefined,
       setCompareOffsets: undefined,
       exportLiveHistory: undefined,
+      keepLiveClip: undefined,
 
       pauseFrame(name: string) {
         const condvar = new Condvar();
@@ -648,6 +650,9 @@ function updatePlayerStateAction(
     newPublicState.setCompareOffsets = player.setCompareOffsets?.bind(player);
     newPublicState.exportLiveHistory = capabilities.includes(PLAYER_CAPABILITIES.liveHistory)
       ? player.exportLiveHistory?.bind(player)
+      : undefined;
+    newPublicState.keepLiveClip = capabilities.includes(PLAYER_CAPABILITIES.liveHistory)
+      ? player.keepLiveClip?.bind(player)
       : undefined;
   }
 

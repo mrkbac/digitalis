@@ -41,6 +41,11 @@ import {
 import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
+  AlertClips,
+  type KeepLiveClipArgs,
+  type LiveClipResult,
+} from "@digitalis/suite-base/players/liveHistory/AlertClips";
+import {
   HeapUsage,
   heapLimitBytes,
   LiveHistoryBuffer,
@@ -272,6 +277,27 @@ export default class FoxgloveWebSocketPlayer implements Player {
   #connectedAtMs?: number;
   /** Records the current connection to browser storage; one file per connection. */
   #recorder?: LiveRecorder;
+  /** Keeps the time around alerts as files of their own. */
+  #clips = new AlertClips({
+    history: this.#history,
+    rawOf: (msg) => {
+      const raw = this.#rawByMessage.get(msg);
+      return raw && { data: raw.data, channel: raw.channel.record };
+    },
+    now: () => this.#getCurrentTime(),
+    createRecorder: ({ label, onError, onBehind }) => {
+      if (!supportsLiveRecording() || typeof Worker === "undefined") {
+        throw new Error("This browser can't store recordings");
+      }
+      return new LiveRecorder({
+        profile: this.#profile,
+        source: { url: this.#url, serverName: this.#serverName },
+        clip: label,
+        onError,
+        onBehind,
+      });
+    },
+  });
   /** Set once the recorder couldn't be started, so it isn't retried for every message. */
   #recorderUnavailable = false;
   /** Newest message handed to panels, to catch them up after a pause. */
@@ -466,6 +492,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
           let close = event as { retryable?: boolean; reason?: string } | undefined;
           let terminal = close?.retryable === false;
           this.#presence = terminal ? PlayerPresence.ERROR : PlayerPresence.RECONNECTING;
+          this.#clips.finish();
           // Finish the file; the next connection records to a new one in the same recorder
           void this.#recorder?.close().catch((error: unknown) => {
             log.error("Failed to finish the live recording", error);
@@ -886,6 +913,11 @@ export default class FoxgloveWebSocketPlayer implements Player {
                 receiveTime,
                 data,
                 msgEvent.publishTime,
+              );
+              this.#clips.add(
+                { data, channel: chanInfo.record },
+                receiveTime,
+                fromNanoSec(timestamp),
               );
             }
             // While reviewing history, new messages only go into the history.
@@ -2083,6 +2115,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
     });
   }
 
+  public async keepLiveClip(args: KeepLiveClipArgs): Promise<LiveClipResult> {
+    return await this.#clips.keep(args);
+  }
+
   /** Write everything in the live history to an MCAP file. */
   public async exportLiveHistory(writable: IWritable): Promise<void> {
     const messages = this.#history.snapshot();
@@ -2155,6 +2191,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
   }
 
   #clearHistory(): void {
+    this.#clips.reset();
     this.#history.clear();
     this.#stopHistoryTick();
     this.#historyCursor = undefined;

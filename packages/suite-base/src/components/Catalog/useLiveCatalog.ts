@@ -45,11 +45,12 @@ const fileOfRecording = (rec: LiveRecording): FolderFile => ({
   getFile: async () => await finishedLiveRecordingFile(rec),
 });
 
-/** The machine is the title; the file name stays below it as the path. */
+/** The machine is the title, or the alert of a clip; the file name stays below it as the path. */
 function asLive(recording: CatalogRecording): CatalogRecording {
-  const { machine, start } = parseLiveRecordingName(recording.name);
+  const { machine, start, clip } = parseLiveRecordingName(recording.name);
   const recordedAt = start && fromDate(start);
-  return { ...recording, name: machine ?? recording.name, machine, recordedAt };
+  const title = clip == undefined ? machine : `Clip: ${clip}`;
+  return { ...recording, name: title ?? recording.name, machine, recordedAt };
 }
 
 /**

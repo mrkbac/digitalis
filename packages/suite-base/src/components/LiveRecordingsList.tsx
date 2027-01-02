@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
@@ -162,9 +163,10 @@ export function LiveRecordingsList({
   );
 
   const { browserBytes } = liveCatalog;
-  const recordingNow = liveCatalog.active
-    .map((rec) => parseLiveRecordingName(rec.name).machine ?? t("liveSession"))
-    .join(", ");
+  // A machine's session and the clip of an alert can be written at the same time
+  const recordingNow = _.uniq(
+    liveCatalog.active.map((rec) => parseLiveRecordingName(rec.name).machine ?? t("liveSession")),
+  ).join(", ");
 
   let status: string | undefined;
   if (!supportsLiveRecording()) {

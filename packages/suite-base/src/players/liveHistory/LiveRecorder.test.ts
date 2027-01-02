@@ -2,7 +2,7 @@
 
 import { LiveRecorder } from "./LiveRecorder";
 import { liveHistorySettings } from "./liveHistorySettings";
-import { evictLiveRecordings } from "./liveRecordings";
+import { evictClips, evictLiveRecordings } from "./liveRecordings";
 
 const calls: string[] = [];
 let fileSize = 0;
@@ -36,6 +36,7 @@ vi.mock("@foxglove/comlink", () => ({
 vi.mock("./liveRecordings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./liveRecordings")>()),
   evictLiveRecordings: vi.fn(async () => ({ deleted: [] as string[], held: false })),
+  evictClips: vi.fn(async () => [] as string[]),
   moveLiveRecordingsToFolder: vi.fn(async () => {}),
 }));
 
@@ -104,6 +105,32 @@ describe("LiveRecorder", () => {
         { url: "ws://robot.local:8765/x", serverName: "bridge" },
       ],
     ]);
+  });
+
+  it("records an alert's clip to one file with limits of its own, also while recording is off", async () => {
+    remote.start.mockClear();
+    liveHistorySettings.getState().setDiskMiB(0);
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      clip: "Low",
+      onError: () => {},
+    });
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    liveHistorySettings.getState().setDiskMiB(100);
+    fileSize = 90 * MIB;
+    await flush();
+    await recorder.stop();
+
+    expect(remote.start.mock.calls).toEqual([
+      [
+        expect.stringMatching(/^clip-.*-Low@localhost_8765\.mcap$/),
+        "",
+        { url: "ws://localhost:8765/", alert: "Low" },
+      ],
+    ]);
+    expect(evictClips).toHaveBeenLastCalledWith(100 * MIB);
+    expect(evictLiveRecordings).not.toHaveBeenCalled();
   });
 
   it("records the next connection to a new file in the same worker, and reads both back", async () => {

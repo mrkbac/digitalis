@@ -121,9 +121,13 @@ export async function startTestServer({
     });
   });
 
+  // Counts once a client has subscribed, so that no number passes before a slow page is ready
   let n = 0;
   const timer = setInterval(() => {
-    const payload = Buffer.from(JSON.stringify({ n: n++, pad: padding }));
+    const payload = Buffer.from(JSON.stringify({ n, pad: padding }));
+    if (n > 0 || [...subscriptions.values()].some((subs) => subs.size > 0)) {
+      n++;
+    }
     const stamp = BigInt(Date.now()) * 1_000_000n;
     const time = Buffer.alloc(9);
     time.writeUInt8(2, 0); // op 2: time
