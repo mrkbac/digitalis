@@ -4,6 +4,7 @@
 import { Time } from "@foxglove/rostime";
 
 import { getMatchingRule } from "./getMatchingRule";
+import { isAlerting } from "./isAlerting";
 import { IndicatorAlertSound, IndicatorRule, RawValueIndicator } from "./types";
 
 /** What the panel showed on one render, used to detect transitions between renders. */
@@ -15,16 +16,6 @@ export type AlertSnapshot = {
   /** Incremented on every seek so the first render after a seek only sets a new baseline. */
   seekCount: number;
 };
-
-/** Whether the rule plays a sound or notifies: what Mute silences and a test alert plays. */
-export function hasAlert(rule: IndicatorRule | undefined): boolean {
-  return (rule?.alertSound ?? "none") !== "none" || rule?.alertNotify === true;
-}
-
-/** Whether anything happens when the rule starts matching. */
-export function isAlerting(rule: IndicatorRule): boolean {
-  return hasAlert(rule) || rule.alertPause === true || rule.alertClip === true;
-}
 
 /**
  * Returns the rule to alert for when the panel transitioned into it, otherwise undefined.

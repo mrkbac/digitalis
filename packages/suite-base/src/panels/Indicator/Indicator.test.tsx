@@ -30,7 +30,9 @@ import {
 import PanelSetup from "@digitalis/suite-base/test/PanelSetup";
 import IndicatorBuilder from "@digitalis/suite-base/testing/builders/IndicatorBuilder";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 
+vi.mock("@digitalis/suite-base/ui/toast", () => ({ showToast: vi.fn() }));
 vi.mock("./getMatchingRule", () => ({
   getMatchingRule: vi.fn(),
 }));
@@ -191,6 +193,7 @@ describe("Indicator Component", () => {
       setDefaultPanelTitle: vi.fn(),
       subscribe: vi.fn(),
       unsubscribeAll: vi.fn(),
+      panelElement: { checkVisibility: () => false },
       unstable_pausePlayback: vi.fn(() => true),
       unstable_setMessagePathDropConfig: vi.fn(),
       updatePanelSettingsEditor: vi.fn(),
@@ -220,5 +223,7 @@ describe("Indicator Component", () => {
 
     // THEN
     expect(context.unstable_pausePlayback).toHaveBeenCalledExactlyOnceWith({ sec: 3, nsec: 0 });
+    // The panel is behind another one, which doesn't say why it stopped
+    expect(showToast).toHaveBeenCalledExactlyOnceWith("Paused at “Low”", { variant: "info" });
   });
 });

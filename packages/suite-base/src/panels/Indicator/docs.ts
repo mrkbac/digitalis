@@ -103,8 +103,8 @@ const docs: PanelDocs = {
           "Every message is checked, also ones between two screen updates. Playback at 10× speed or more skips some.",
         ],
         [
-          "On a phone",
-          "Alerts fire only while the Indicator is the panel on screen, not behind another one.",
+          "Behind another panel",
+          "Alerts go on, up to a second later. On a phone, its topic is then received too.",
         ],
         ["Mute", "Silences sounds and notifications. **Pause playback** and **Keep clip** go on."],
         ["What a clip holds", "All topics that open panels show. Other topics aren't received."],
