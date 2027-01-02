@@ -7,10 +7,10 @@ import {
   getAlertRule,
   getAlerts,
   getNotificationPermission,
-  hasAlert,
   requestNotificationPermission,
   sendTestAlert,
 } from "./alerts";
+import { hasActiveAlerts, hasAlert } from "./isAlerting";
 import { notificationSettings } from "./settings";
 import { IndicatorRule } from "./types";
 
@@ -91,6 +91,21 @@ describe("getAlerts", () => {
     expect(getAlerts(snapshot, { ...next, seekCount: 1 }, at(20, 95, 20)).alerts.size).toBe(0);
     const empty = getAlerts(undefined, next, at(undefined)).snapshot;
     expect(getAlerts(empty, next, at(90)).alerts.size).toBe(0);
+  });
+});
+
+describe("hasActiveAlerts", () => {
+  const rule = { operator: ">", rawValue: "1", color: "#f00", label: "High" } as const;
+  it("is true for rules that do something, also while muted if Mute leaves it on", () => {
+    expect(hasActiveAlerts({})).toBe(false);
+    expect(hasActiveAlerts({ rules: [rule] })).toBe(false);
+    expect(hasActiveAlerts({ rules: [rule, { ...rule, alertSound: "beep" }] })).toBe(true);
+    expect(hasActiveAlerts({ rules: [{ ...rule, alertNotify: true }], alertsMuted: true })).toBe(
+      false,
+    );
+    expect(hasActiveAlerts({ rules: [{ ...rule, alertPause: true }], alertsMuted: true })).toBe(
+      true,
+    );
   });
 });
 

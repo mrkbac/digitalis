@@ -84,7 +84,11 @@ const copyPanel: PanelInfo = {
   }),
 };
 
-const panels = [textPanel("A"), textPanel("B"), copyPanel];
+const panels: PanelInfo[] = [
+  textPanel("A"),
+  { ...textPanel("B"), runsHidden: (config) => config.alerts === true },
+  copyPanel,
+];
 const catalog: PanelCatalog = {
   getPanels: () => panels,
   getPanelByType: (type) => panels.find((info) => info.type === type),
@@ -168,6 +172,33 @@ describe("SinglePanelLayout", () => {
 
     await screen.findByText("B content");
     expect(localStorage.getItem("digitalis.singlePanelLayout.shown")).toBe('"B!1"');
+    expect(savedLayout).toEqual(layoutData.layout);
+  });
+
+  it("runs a hidden panel that has to, and keeps it when it is shown", async () => {
+    render(
+      <>
+        <SavedLayoutSpy />
+        <SinglePanelLayout />
+      </>,
+      { wrapper: Wrapper },
+    );
+    await screen.findByText("A content");
+
+    act(() => {
+      layoutActions!.savePanelConfigs({ configs: [{ id: "B!1", config: { alerts: true } }] });
+    });
+    const content = await screen.findByText("B content");
+    expect(screen.getByText("A content").closest("[class*=layout]")?.contains(content)).toBe(false);
+    // Its controls stay out of the bar
+    expect(screen.getAllByRole("button", { name: "More" })).toHaveLength(1);
+
+    fireEvent.click(screen.getAllByRole("tab")[1]!);
+    await waitFor(() => {
+      expect(screen.queryByText("A content")).toBeNull();
+    });
+    // The same one, not mounted anew
+    expect(screen.getByText("B content")).toBe(content);
     expect(savedLayout).toEqual(layoutData.layout);
   });
 

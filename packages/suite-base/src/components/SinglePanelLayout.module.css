@@ -8,6 +8,10 @@
   --panel-title-toolbar-space: 0px;
 }
 
+.hidden {
+  display: none;
+}
+
 .bar {
   flex: none;
   display: flex;

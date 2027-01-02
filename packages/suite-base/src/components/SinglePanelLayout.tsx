@@ -7,7 +7,11 @@ import { useTranslation } from "react-i18next";
 
 import { AddPanelMenu } from "@digitalis/suite-base/components/AppBar/AddPanelMenu";
 import { Drawer } from "@digitalis/suite-base/components/BackClosable";
-import PanelLayout, { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import PanelLayout, {
+  PanelHostProvider,
+  panelTitle,
+} from "@digitalis/suite-base/components/PanelLayout";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
 import { useDragToReorder } from "@digitalis/suite-base/components/useDragToReorder";
@@ -44,7 +48,7 @@ const selectSidebarPage = ({ sidebars: { left, right } }: WorkspaceContextStore)
 /**
  * The layout in a narrow window: one panel at a time, with a tab bar at the bottom (in thumb reach
  * on a phone) for every panel, those inside Tab panels too. Hidden panels stop, so only what is
- * shown subscribes to data.
+ * shown subscribes to data, except those that have to run on (see PanelInfo.runsHidden).
  *
  * The tab bar goes into `barContainer`, outside the area a sidebar covers, once that is mounted.
  */
@@ -67,6 +71,9 @@ export default function SinglePanelLayout({
       const tabs = (data ? getLeafPanelIds(data) : []).map((id) => [
         id,
         panelTitle(id, data?.configById[id]?.[PANEL_TITLE_CONFIG_KEY], panelCatalog),
+        panelCatalog
+          .getPanelByType(getPanelTypeFromId(id))
+          ?.runsHidden?.(data?.configById[id] ?? {}) === true,
       ]);
       return JSON.stringify(tabs) ?? "[]";
     },
@@ -75,9 +82,10 @@ export default function SinglePanelLayout({
   const tabsJson = useCurrentLayoutSelector(selectTabs);
   const panels = useMemo(
     () =>
-      (JSON.parse(tabsJson) as [string, string][]).map(([id, title]) => ({
+      (JSON.parse(tabsJson) as [string, string, boolean][]).map(([id, title, runsHidden]) => ({
         id,
         title,
+        runsHidden,
         Icon: panelCatalog.getPanelByType(getPanelTypeFromId(id))?.icon,
       })),
     [tabsJson, panelCatalog],
@@ -223,9 +231,23 @@ export default function SinglePanelLayout({
 
   return (
     <NarrowToolbarSlotContext.Provider value={bottomBar}>
-      <div className={classes.layout}>
-        <PanelLayout onlyPanelId={shownId} />
-      </div>
+      {/* Of all of them, so that a hidden panel runs on when it is shown */}
+      <PanelHostProvider>
+        <div className={classes.layout}>
+          <PanelLayout onlyPanelId={shownId} />
+        </div>
+        <PanelVisibleContext.Provider value={false}>
+          {panels.map(
+            ({ id, runsHidden }) =>
+              runsHidden &&
+              id !== shownId && (
+                <div key={id} className={classes.hidden}>
+                  <PanelLayout onlyPanelId={id} />
+                </div>
+              ),
+          )}
+        </PanelVisibleContext.Provider>
+      </PanelHostProvider>
       {barContainer ? createPortal(tabBar, barContainer) : tabBar}
       <AddPanelMenu
         anchorEl={bar ?? undefined}

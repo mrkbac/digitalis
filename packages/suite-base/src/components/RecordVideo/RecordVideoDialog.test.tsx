@@ -53,7 +53,7 @@ function renderApp({ isPlaying = false, currentS = 1 } = {}) {
                       title: "Shown",
                       layout: {
                         direction: "row",
-                        children: PANELS.map((id) => ({ panels: [id] })),
+                        children: [...PANELS, "Indicator!behind"].map((id) => ({ panels: [id] })),
                       },
                     },
                     { title: "Hidden", layout: { panels: ["Gauge!hidden"] } },
@@ -67,6 +67,8 @@ function renderApp({ isPlaying = false, currentS = 1 } = {}) {
                 {PANELS.map((id) => (
                   <div key={id} data-panel-id={id} />
                 ))}
+                {/* In a narrow window, a panel with alerts runs behind the shown one. */}
+                <div data-panel-id="Indicator!behind" style={{ display: "none" }} />
                 {/* A tab that isn't shown stays in the page. */}
                 <div data-panel-id="Gauge!hidden" />
               </div>
@@ -100,6 +102,9 @@ describe("RecordVideoDialog", () => {
     // What browsers that can record have, and jsdom hasn't
     vi.stubGlobal("CropTarget", {});
     vi.stubGlobal("MediaRecorder", {});
+    Element.prototype.checkVisibility = function () {
+      return getComputedStyle(this).display !== "none";
+    };
     vi.mocked(recordClip).mockReset();
     globalThis.URL.createObjectURL = vi.fn(() => "blob:video");
     globalThis.URL.revokeObjectURL = vi.fn();

@@ -137,7 +137,7 @@ const allPanelIdsSelector = (state: LayoutState) => {
  * the dockview panel that shows it. Dockview remounts content that changes dockview (e.g. into a
  * Tab panel, which has a dockview of its own); this keeps the panel and its state instead.
  */
-function PanelHostProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
+export function PanelHostProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
   const panelCatalog = usePanelCatalog();
   const panelComponents = useMemo<PanelComponents>(
     () =>

@@ -53,6 +53,7 @@ import diagnosticSummaryThumbnail from "./DiagnosticSummary/thumbnail.svg?url";
 import { GAUGE_SHORTCUTS } from "./Gauge/shortcuts";
 import gaugeThumbnail from "./Gauge/thumbnail.svg?url";
 import imageThumbnail from "./Image/thumbnail.svg?url";
+import { hasActiveAlerts } from "./Indicator/isAlerting";
 import { INDICATOR_SHORTCUTS } from "./Indicator/shortcuts";
 import indicatorThumbnail from "./Indicator/thumbnail.svg?url";
 import { LOG_SHORTCUTS } from "./Log/shortcuts";
@@ -176,6 +177,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     module: async () => await import("./Indicator"),
     docs: async () => await import("./Indicator/docs"),
     shortcuts: INDICATOR_SHORTCUTS,
+    runsHidden: hasActiveAlerts,
   },
   {
     title: t("stack"),

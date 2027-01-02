@@ -42,14 +42,18 @@ const LAYOUT = {
   layout: "Indicator!alert",
 };
 
-async function expectPauseAndClip(page: Page): Promise<void> {
-  // GIVEN a live connection
+async function openLive(page: Page, layout: object): Promise<void> {
   await page.route("**/alert-layout.json", async (route) => {
-    await route.fulfill({ json: LAYOUT });
+    await route.fulfill({ json: layout });
   });
   const layoutUrl = encodeURIComponent("http://localhost:8080/alert-layout.json");
   const url = encodeURIComponent(`ws://127.0.0.1:${server.port}`);
   await page.goto(`/?layoutUrl=${layoutUrl}&ds=foxglove-websocket&ds.url=${url}`);
+}
+
+async function expectPauseAndClip(page: Page): Promise<void> {
+  // GIVEN a live connection
+  await openLive(page, LAYOUT);
   await expect(page.getByText("OK", { exact: true }).last()).toBeVisible();
 
   // WHEN a single message matches the rule
@@ -88,6 +92,32 @@ test.describe("phone", () => {
     { tag: "@regression" },
     async ({ page }) => {
       await expectPauseAndClip(page);
+    },
+  );
+
+  test(
+    "a live alert pauses and keeps a clip on a phone while another panel is shown",
+    { tag: "@regression" },
+    async ({ page }) => {
+      // GIVEN a live connection with the indicator behind another panel
+      await openLive(page, {
+        ...LAYOUT,
+        configById: { ...LAYOUT.configById, "RawMessages!front": { topicPath: TEST_TOPIC } },
+        layout: { direction: "row", first: "RawMessages!front", second: "Indicator!alert" },
+      });
+      await expect(page.getByRole("tab", { name: "Raw Messages" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(page.getByTestId("play-button")).toHaveAccessibleName("Pause");
+
+      // WHEN a message matches the rule
+      // THEN it pauses there, says why, and keeps the clip
+      await expect(page.getByText("Paused at “Too hot”")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("play-button")).toHaveAccessibleName("Play");
+      await expect(page.getByText(/Kept a clip of “Too hot” \(4 s\)/)).toBeVisible();
+      await page.getByRole("tab", { name: "Indicator" }).click();
+      await expect(page.getByText("Too hot", { exact: true }).last()).toBeVisible();
     },
   );
 });

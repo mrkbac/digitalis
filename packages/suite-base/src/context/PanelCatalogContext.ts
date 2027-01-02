@@ -51,6 +51,12 @@ export type PanelInfo = {
    */
   oneOff?: boolean;
 
+  /**
+   * Whether the panel has to run while a narrow window shows another one, e.g. to alert. Others stop
+   * there, so that they receive no data.
+   */
+  runsHidden?: (config: PanelConfig) => boolean;
+
   /** Keyboard shortcuts, listed in the shortcut overlay (`?`) when the panel is in the layout. */
   shortcuts?: readonly KeyboardShortcut[];
 

@@ -16,8 +16,9 @@ import type {
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { moveItem, moveUpDownActions } from "@digitalis/suite-base/panels/utils";
 
-import { NotificationPermissionState, describeNotificationPermission, hasAlert } from "./alerts";
+import { NotificationPermissionState, describeNotificationPermission } from "./alerts";
 import { DEFAULT_CLIP_SEC, DEFAULT_FALLBACK_COLOR, MAX_CLIP_SIDE_SEC } from "./constants";
+import { hasAlert } from "./isAlerting";
 import { IndicatorConfig, IndicatorRule } from "./types";
 
 function ruleToString(rule: IndicatorRule): string {

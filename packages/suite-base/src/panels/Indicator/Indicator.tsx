@@ -25,6 +25,7 @@ import { useReplacePathDrop } from "@digitalis/suite-base/panels/shared/pathDrop
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { Typography } from "@digitalis/suite-base/ui";
+import { showToast } from "@digitalis/suite-base/ui/toast";
 import { configWithDefaults } from "@digitalis/suite-base/util/configWithDefaults";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { getContrastText } from "@digitalis/theme";
@@ -34,8 +35,6 @@ import {
   AlertSnapshot,
   getAlerts,
   getNotificationPermission,
-  hasAlert,
-  isAlerting,
   playAlertSound,
   requestNotificationPermission,
   sendTestAlert,
@@ -43,6 +42,7 @@ import {
 } from "./alerts";
 import { INDICATOR_BUTTONS } from "./buttons";
 import { getMatchingRule } from "./getMatchingRule";
+import { hasAlert, isAlerting } from "./isAlerting";
 import { keepClip } from "./keepClip";
 import { buildSettingsTree, settingsActionReducer } from "./settings";
 import { IndicatorAlertSound, IndicatorProps, RawValueIndicator } from "./types";
@@ -198,6 +198,9 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
         void keepClip(context, rule, receiveTime);
       }
       if (rule.alertPause === true && context.unstable_pausePlayback?.(receiveTime) === true) {
+        if (!context.panelElement.checkVisibility({ visibilityProperty: true })) {
+          showToast(`Paused at “${rule.label}”`, { variant: "info" });
+        }
         break; // later alerts come once playback goes on
       }
     }
