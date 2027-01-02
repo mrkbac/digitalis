@@ -36,6 +36,7 @@ import {
   messagePathSyntaxError,
   modifierSuggestions,
   PrimitiveType,
+  resultOfList,
   STREAM_MODIFIERS,
   withWorkingFix,
 } from "@digitalis/message-path";
@@ -69,6 +70,7 @@ import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 import { HighlightedMessagePath } from "./HighlightedMessagePath";
 import { ModifierSuggestion } from "./ModifierSuggestion";
 import {
+  givesSeveral,
   hasFrame,
   modifierFix,
   traversalProblem,
@@ -306,10 +308,27 @@ export function getModifierNameAutocomplete(
     return undefined;
   }
   return {
-    autocompleteItems: functionSuggestions(structureItem, { supportsStreamModifiers, frames }),
+    autocompleteItems: [
+      ...functionSuggestions(structureItem, { supportsStreamModifiers, frames }),
+      // Those of all values of a slice, which don't fit each of them
+      ...(givesSeveral(structure, before.messagePath) ? listFunctions(structureItem) : []),
+    ],
     autocompleteFilterText,
     autocompleteRange,
   };
+}
+
+/** Functions like `mean()` for the list of such values, but not for one of them */
+function listFunctions(item: MessagePathStructureItem): string[] {
+  const list: MessagePathStructureItem = { structureType: "array", next: item, datatype: "" };
+  return modifierSuggestions(list, { streamModifiers: false }).filter((suggestion) => {
+    const modifier = { name: suggestion.split("(")[0]!, args: [] };
+    return (
+      suggestion.endsWith("()") &&
+      resultOfList(modifier, item) != undefined &&
+      modifierResultStructure(modifier, item) == undefined
+    );
+  });
 }
 
 function functionSuggestions(
@@ -452,15 +471,17 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     supportsMathModifiers = false,
     supportsStreamModifiers = false,
     supportsNumbers = false,
+    isOtherText = false,
+    keepsFocusOnSelect = false,
     path,
     prioritizedDatatype,
     validTypes,
     validTopics,
     placeholder,
     noMultiSlices,
-    disableAutocomplete = false,
     variant = "standard",
   } = props;
+  const disableAutocomplete = isOtherText || props.disableAutocomplete === true;
 
   const structureItemsByPath = useStructuredItemsByPath({
     noMultiSlices,
@@ -534,6 +555,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       // have just autocompleted a name inside that filter).
       // Also keep going after a modifier with arguments, so the arguments can be edited.
       if (
+        keepsFocusOnSelect ||
         keepGoingAfterTopicName ||
         value.includes("{") ||
         path.includes("{") ||
@@ -552,7 +574,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         autocomplete.blur();
       }
     },
-    [path, operandStart, structureItemsByPath, validTypes, onChangeProp],
+    [path, operandStart, structureItemsByPath, validTypes, onChangeProp, keepsFocusOnSelect],
   );
 
   const knownFrames = useKnownFrames();
@@ -933,7 +955,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   );
 
   const foundIssue = useMemo((): PathIssue | undefined => {
-    if (path.length === 0 || (supportsNumbers && isNumber(path))) {
+    if (path.length === 0 || isOtherText || (supportsNumbers && isNumber(path))) {
       return undefined;
     }
     const syntaxError = messagePathSyntaxError(path);
@@ -1004,6 +1026,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     return missing && { warning: missing };
   }, [
     path,
+    isOtherText,
     supportsNumbers,
     supportsMathModifiers,
     supportsStreamModifiers,

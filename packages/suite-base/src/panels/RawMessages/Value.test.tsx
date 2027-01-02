@@ -136,6 +136,25 @@ describe("Value", () => {
     });
   });
 
+  it("offers to go to where the field has a value, where playback can move", () => {
+    const valueAction = {
+      singleSlicePath: ".percentage",
+      multiSlicePath: ".percentage",
+      primitiveType: "float32",
+      filterPath: "",
+    };
+    const props = createDefaultProps({ basePath: "/battery", itemValue: 80.5, valueAction });
+    const { rerender } = render(<Value {...props} />);
+    fireEvent.pointerOver(screen.getByTestId("highlighted-value"), { pointerType: "mouse" });
+    fireEvent.mouseEnter(screen.getByTestId("highlighted-value"));
+    expect(screen.queryByLabelText(/^Go to/)).not.toBeInTheDocument();
+
+    const onGoTo = vi.fn();
+    rerender(<Value {...props} onGoTo={onGoTo} />);
+    fireEvent.click(screen.getByLabelText(/^Go to/));
+    expect(onGoTo).toHaveBeenCalledWith("/battery.percentage", 80.5);
+  });
+
   it("shows the actions on a tap and hides them on a tap elsewhere", () => {
     render(<Value {...createDefaultProps({ itemLabel: "7", arrLabel: "(1)[7]" })} />);
     const value = screen.getByTestId("highlighted-value");

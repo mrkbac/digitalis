@@ -5,13 +5,20 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { AppSettingsDialog } from "@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog";
+import { lazy, Suspense } from "react";
+
 import {
   useWorkspaceStore,
   WorkspaceContextStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 
 import { useWorkspaceActions } from "../context/Workspace/useWorkspaceActions";
+
+// Loaded once the settings are opened, so it costs nothing at startup
+const AppSettingsDialog = lazy(async () => ({
+  default: (await import("@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog"))
+    .AppSettingsDialog,
+}));
 
 const selectWorkspacePrefsDialogOpen = (store: WorkspaceContextStore) =>
   store.dialogs.preferences.open;
@@ -24,7 +31,7 @@ export function WorkspaceDialogs(): React.JSX.Element {
   const { dialogActions } = useWorkspaceActions();
 
   return (
-    <>
+    <Suspense fallback={undefined}>
       {prefsDialogOpen && (
         <AppSettingsDialog
           id="app-settings-dialog"
@@ -34,6 +41,6 @@ export function WorkspaceDialogs(): React.JSX.Element {
           }}
         />
       )}
-    </>
+    </Suspense>
   );
 }

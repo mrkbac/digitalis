@@ -15,6 +15,7 @@ import cx from "clsx";
 import {
   useState,
   useCallback,
+  useContext,
   useMemo,
   useEffect,
   useLayoutEffect,
@@ -25,7 +26,9 @@ import { useTranslation } from "react-i18next";
 
 import { useLatest } from "@digitalis/hooks";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { ContributeCommandsContext } from "@digitalis/suite-base/components/CommandPalette/contributedCommands";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import { useGoToStore } from "@digitalis/suite-base/components/GoTo/store";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { IAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
@@ -49,7 +52,13 @@ import {
 } from "@digitalis/suite-base/util/formatTime";
 import { matchesCombo } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
-import { CheckIcon, ExpandMoreIcon, LinkIcon, WarningIcon } from "@digitalis/theme/src/icons";
+import {
+  CheckIcon,
+  ExpandMoreIcon,
+  LinkIcon,
+  SearchIcon,
+  WarningIcon,
+} from "@digitalis/theme/src/icons";
 
 import classes from "./UnconnectedPlaybackTimeDisplay.module.css";
 
@@ -131,6 +140,8 @@ function PlaybackTimeMethodMenu({
   onHidden: () => void;
 } & Pick<PlaybackTimeDisplayMethodProps, "shareLink" | "copyLink">): React.JSX.Element {
   const { t } = useTranslation("playbackTime");
+  const { t: tGoTo } = useTranslation("goTo");
+  const isApp = useContext(ContributeCommandsContext);
   const [anchorEl, setAnchorEl] = useState<undefined | HTMLElement>(undefined);
   const open = Boolean(anchorEl);
   // Shown in place of the row's label, so keyboard copies get feedback too.
@@ -259,7 +270,22 @@ function PlaybackTimeMethodMenu({
           // Separate the selectable display formats from the copy-only ones.
           return row.key === "SEC" ? [item, <Divider key="divider" />] : [item];
         })}
-        {shareLink !== "none" && <Divider />}
+        {isApp && <Divider />}
+        {isApp && (
+          <MenuItem
+            data-testid="playback-time-display-go-to"
+            onClick={() => {
+              handleClose();
+              useGoToStore.getState().show();
+            }}
+          >
+            <ListItemIcon>
+              <SearchIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary={tGoTo("command")} />
+          </MenuItem>
+        )}
+        {shareLink !== "none" && !isApp && <Divider />}
         {shareLink !== "none" && (
           <MenuItem
             data-testid="playback-time-display-copy-link"

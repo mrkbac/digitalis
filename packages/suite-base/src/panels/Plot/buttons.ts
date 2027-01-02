@@ -4,6 +4,7 @@ import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 import { shortcutById } from "@digitalis/suite-base/util/keyboardShortcuts";
 import {
   AddIcon,
+  AltitudeIcon,
   CopyIcon,
   DeleteIcon,
   DownloadIcon,
@@ -41,6 +42,7 @@ export const PLOT_BUTTONS = {
   legend: { id: "plotLegend", icon: ListIcon, placement: "toolbar" },
   toggleSeries: { id: "plotToggleSeries", icon: SquareIcon, placement: "inline" },
   addSeries: { id: "plotAddSeries", icon: AddIcon, placement: "inline" },
+  adjustSeries: { id: "plotAdjustSeries", icon: AltitudeIcon, placement: "inline" },
   seriesSettings: { id: "plotSeriesSettings", icon: SettingsIcon, placement: "inline" },
   deleteSeries: { id: "plotDeleteSeries", icon: DeleteIcon, placement: "inline" },
   copyImage: { id: "plotCopyImage", icon: CopyIcon, placement: "menu" },

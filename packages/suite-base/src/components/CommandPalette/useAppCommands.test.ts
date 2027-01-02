@@ -415,6 +415,8 @@ describe("useAppCommands", () => {
       "playback.faster": "playback.speed",
       "playback.seekStart": "playback.start",
       "playback.seekEnd": "playback.end",
+      "playback.goTo": { offeredBy: "GoToHost" },
+      "playback.goToPrevious": { notNeeded: "only while the Go to box is open" },
       "playback.trimIn": { offeredBy: "PlaybackControls" },
       "playback.trimOut": { offeredBy: "PlaybackControls" },
     };

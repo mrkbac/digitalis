@@ -56,6 +56,15 @@ const docs: PanelDocs = {
       } satisfies Partial<RawMessagesPanelConfig>,
     },
     {
+      title: "Find when a value was reached",
+      intro: "Jump to the next message where a field matches a condition.",
+      steps: [
+        "Click **Go to where this has a value…** next to a value.",
+        "Type a condition after the path, e.g. `> 80`.",
+        "Click **Next match** or **Previous match**.",
+      ],
+    },
+    {
       title: "Chart a value",
       intro: "Open a field in a chart next to this panel.",
       steps: [

@@ -424,6 +424,82 @@ describe("TimestampDatasetsBuilderImpl", () => {
     });
   });
 
+  it("keeps the detail of a scaled line in view", () => {
+    // Values up to 0.001 on an axis from 0 to 300: below a pixel unless scaled
+    const drawn = (transform?: SeriesItem["transform"]) => {
+      const builder = build([seriesItem("0", { transform })]);
+      const wave = (x: number) => ((x * 7) % 11) * 1e-4;
+      builder.applyAction({
+        type: "append-full",
+        series: key,
+        items: items(range(0, 5000), wave),
+      });
+      return builder.getViewportDatasets({
+        size: { width: 300, height: 300 },
+        bounds: { y: { min: 0, max: 300 } },
+      }).datasetsByConfigIndex[0]!;
+    };
+    const scaled = drawn({ scale: 300_000, offset: 0 });
+    expect(Math.max(...scaled.data.map(({ y }) => y))).toBe(1e-3);
+    expect(scaled.data.length).toBeGreaterThan(drawn().data.length);
+  });
+
+  describe("dropouts", () => {
+    const withDropout = [...range(0, 20), ...range(50, 70)];
+    const drawnXs = (
+      config: Partial<SeriesItem>,
+      xs: number[],
+      type: "append-full" | "append-current" = "append-full",
+      width = 1000,
+    ) => {
+      const builder = build([seriesItem("0", config)]);
+      builder.applyAction({ type, series: key, items: items(xs) });
+      const result = builder.getViewportDatasets({ size: { width, height: 500 }, bounds: {} });
+      return result.datasetsByConfigIndex[0]!.data.map(({ x }) => x);
+    };
+
+    it("breaks the line where messages stopped, in recorded and live data", () => {
+      const expected = [...range(0, 20), NaN, ...range(50, 70)];
+      const config = { breakAtDropouts: true };
+      expect(drawnXs(config, withDropout)).toEqual(expected);
+      expect(drawnXs(config, withDropout, "append-current")).toEqual(expected);
+    });
+
+    it("breaks a downsampled line too", () => {
+      const xs = [...range(0, 2000), ...range(3000, 5000)];
+      const drawn = drawnXs({ breakAtDropouts: true }, xs, "append-full", 300);
+      expect(drawn.length).toBeLessThan(1000);
+      const gaps = drawn.flatMap((x, i) => (Number.isNaN(x) ? [i] : []));
+      expect(gaps).toHaveLength(1);
+      expect(drawn[gaps[0]! - 1]).toBeLessThan(2000);
+      expect(drawn[gaps[0]! + 1]).toBe(3000);
+    });
+
+    it("shows downsampled pieces between two gaps that are too narrow for a line", () => {
+      const xs = [
+        ...range(0, 1000).map((i) => i / 10),
+        ...range(0, 20).map((i) => 130 + i / 100),
+        ...range(1600, 2600).map((i) => i / 10),
+      ];
+      const drawn = (config: Partial<SeriesItem>) => {
+        const builder = build([seriesItem("0", config)]);
+        builder.applyAction({ type: "append-full", series: key, items: items(xs) });
+        const size = { width: 500, height: 500 };
+        return builder.getViewportDatasets({ size, bounds: {} }).datasetsByConfigIndex[0]!;
+      };
+      const { data, pointRadius } = drawn({ breakAtDropouts: true });
+      const isShown = (pointRadius as number[]).map((radius) => radius > 0);
+      expect(isShown).toEqual(data.map(({ x }) => x >= 130 && x < 131));
+      expect(isShown).toContain(true);
+      expect(drawn({ breakAtDropouts: false }).pointRadius).toBe(0);
+    });
+
+    it("keeps the line whole when turned off or without lines", () => {
+      expect(drawnXs({ breakAtDropouts: false }, withDropout)).toEqual(withDropout);
+      expect(drawnXs({ breakAtDropouts: true, showLine: false }, withDropout)).toEqual(withDropout);
+    });
+  });
+
   it("gives a shading series spans instead of points", () => {
     // GIVEN a condition that turns true at 2 s, and a series that goes on until 9 s
     const builder = build([seriesItem("0", { drawAs: "shade" }), seriesItem("1")]);

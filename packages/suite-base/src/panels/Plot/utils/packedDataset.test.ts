@@ -41,6 +41,25 @@ describe("packedDataset", () => {
     expect(packDataset(dataset([{ x: 0, y: 1, value: true }])).points.values).toEqual([true]);
   });
 
+  it("moves the drawn points of a scaled series and keeps their values", () => {
+    const original = {
+      ...dataset([
+        { x: 0, y: 1, value: 1 },
+        { x: 1, y: NaN, value: NaN },
+        { x: 2, y: 2, value: "2" },
+      ]),
+      transform: { scale: 10, offset: 5 },
+    };
+    const expected = [
+      { x: 0, y: 15, value: 1 },
+      { x: 1, y: NaN, value: NaN },
+      { x: 2, y: 25, value: "2" },
+    ];
+    expect(unpackDataset(packDataset(original)).data).toEqual(expected);
+    expect(unpackDataset(original).data).toEqual(expected);
+    expect(original.data[0]!.y).toBe(1);
+  });
+
   it("leaves datasets alone that were not packed", () => {
     const original = dataset([{ x: 0, y: 1, value: 1 }]);
     expect(unpackDataset(original)).toBe(original);

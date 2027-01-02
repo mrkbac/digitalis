@@ -37,6 +37,10 @@ import {
   plotPathDisplayName,
 } from "@digitalis/suite-base/panels/Plot/utils/config";
 import { downloadCSV, getCSVColName } from "@digitalis/suite-base/panels/Plot/utils/csv";
+import {
+  formatTransform,
+  seriesTransform,
+} from "@digitalis/suite-base/panels/Plot/utils/seriesTransform";
 import { copyPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { PlayerState } from "@digitalis/suite-base/players/types";
@@ -376,11 +380,21 @@ const usePlotInteractionHandlers = ({
     }
     const legend = config.paths.flatMap((path, index) =>
       path.enabled
-        ? [{ label: plotPathDisplayName(path, index), color: getLineColor(path.color, index) }]
+        ? [
+            {
+              label: [
+                plotPathDisplayName(path, index),
+                isAnalysis ? "" : formatTransform(seriesTransform(path)),
+              ]
+                .filter((text) => text !== "")
+                .join(" "),
+              color: getLineColor(path.color, index),
+            },
+          ]
         : [],
     );
     return await renderer.getImageBlob(legend);
-  }, [config.paths, renderer]);
+  }, [config.paths, isAnalysis, renderer]);
 
   const onSavePngClick = useCallback(() => {
     void (async () => {

@@ -18,6 +18,7 @@ import type { PlotDrawAs, PlotTimestampMethod, RollingFunction } from "../utils/
 import { OriginalValue } from "../utils/datum";
 import type { PackedDataset } from "../utils/packedDataset";
 import { RangeStat } from "../utils/rangeStats";
+import type { SeriesTransform } from "../utils/seriesTransform";
 
 type CsvDatum = {
   x: number;
@@ -56,8 +57,12 @@ export type SeriesItem = {
   lineDash?: readonly number[];
   enabled: boolean;
   interpolation?: "linear" | "step";
+  /** Break the line where the topic stopped sending for long (timestamp plots) */
+  breakAtDropouts?: boolean;
   /** chart.js scale id: "y" (primary) or "y2" (secondary) */
   yAxisID?: "y" | "y2";
+  /** Scales and shifts the drawn line */
+  transform?: SeriesTransform;
   /** Rolling window in samples (timestamp plots); 0 disables it. */
   smoothing?: number;
   /** What that window computes; the average if unset */

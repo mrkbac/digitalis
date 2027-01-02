@@ -6,7 +6,7 @@ import { TFunction } from "i18next";
 
 import { SettingsTreeNode, SettingsTreeNodeActionItem } from "@digitalis/suite";
 import { DEFAULT_PLOT_PATH } from "@digitalis/suite-base/panels/Plot/constants";
-import { PlotConfig } from "@digitalis/suite-base/panels/Plot/utils/config";
+import { PlotConfig, PlotPath } from "@digitalis/suite-base/panels/Plot/utils/config";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
 import { lineColors } from "@digitalis/suite-base/util/plotColors";
@@ -126,6 +126,31 @@ describe("buildSettingsTree", () => {
     expect(fieldsOf("timestamp")).not.toHaveProperty("showLine");
     expect(fieldsOf("index")).not.toHaveProperty("drawAs");
     expect(fieldsOf("index")).toHaveProperty("showLine");
+  });
+
+  it("flags a scale of 0", () => {
+    const errorOf = (yScale?: number) => {
+      const paths = [PlotBuilder.path({ value: "/a.x", drawAs: undefined, yScale })];
+      const tree = buildSettingsTree(PlotBuilder.config({ paths }), t);
+      return tree.paths?.children?.["0"]?.fields?.yScale?.error;
+    };
+    expect(errorOf(0)).toBe("seriesScaleError");
+    expect(errorOf(2)).toBeUndefined();
+    expect(errorOf()).toBeUndefined();
+  });
+
+  it("offers breaks at dropouts for lines over time, on unless turned off", () => {
+    const fieldOf = (config: Partial<PlotConfig>, path: Partial<PlotPath> = {}) => {
+      const paths = [{ value: "/a.x", enabled: true, timestampMethod: "receiveTime", ...path }];
+      const tree = buildSettingsTree(PlotBuilder.config({ ...config, paths } as PlotConfig), t);
+      return tree.paths?.children?.["0"]?.fields?.breakAtDropouts;
+    };
+    expect(fieldOf({ xAxisVal: "timestamp" })).toMatchObject({ value: true });
+    expect(fieldOf({ xAxisVal: "timestamp" }, { breakAtDropouts: false })).toMatchObject({
+      value: false,
+    });
+    expect(fieldOf({ xAxisVal: "timestamp" }, { showLine: false })).toBeUndefined();
+    expect(fieldOf({ xAxisVal: "index" })).toBeUndefined();
   });
 
   it("offers the rolling function once the window has a size", () => {
