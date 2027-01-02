@@ -56,7 +56,6 @@ import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { KeyboardShortcuts } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import LayoutBrowser from "@digitalis/suite-base/components/LayoutBrowser";
-import LayoutHistoryList from "@digitalis/suite-base/components/LayoutHistoryList/LayoutHistoryList";
 import { LiveRecordingsDialog } from "@digitalis/suite-base/components/LiveRecordingsDialog";
 import {
   MessagePipelineContext,
@@ -172,6 +171,10 @@ const RecordVideoDialog = lazy(
   async () => await import("@digitalis/suite-base/components/RecordVideo/RecordVideoDialog"),
 );
 
+const LazyLayoutHistoryList = lazy(
+  async () => await import("@digitalis/suite-base/components/LayoutHistoryList/LayoutHistoryList"),
+);
+
 // The agent chat (with its markdown renderer) loads when its tab opens, not at startup
 const LazyAgentChat = lazy(
   async () => await import("@digitalis/suite-base/components/AgentChat/AgentChat"),
@@ -187,6 +190,14 @@ function AgentChat(): React.JSX.Element {
   return (
     <Suspense fallback={undefined}>
       <LazyAgentChat />
+    </Suspense>
+  );
+}
+
+function LayoutHistoryList(): React.JSX.Element {
+  return (
+    <Suspense fallback={undefined}>
+      <LazyLayoutHistoryList />
     </Suspense>
   );
 }
